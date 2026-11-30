@@ -9,6 +9,18 @@ Générateur de mots de passe et coffre-fort chiffré **hors ligne** pour la car
 - Sauvegarde et restauration chiffrées sur carte SD (FAT32)
 - Interface au thème cyber-sécurité (LovyanGFX)
 
+## Captures d'écran
+
+> Rendus simulés : les écrans sont redessinés à partir du code de `main/main.cpp` (mêmes couleurs, positions et police que sur la carte), avec des données d'exemple. Ce ne sont pas des photos de l'écran.
+
+| Démarrage | Écran verrouillé | Déchiffrement |
+|:-:|:-:|:-:|
+| ![Démarrage](docs/captures/01-demarrage.png) | ![Écran verrouillé](docs/captures/02-verrouille.png) | ![Déchiffrement](docs/captures/03-dechiffrement.png) |
+| **Menu principal** | **Générateur** | **Coffre** |
+| ![Menu principal](docs/captures/04-menu.png) | ![Générateur](docs/captures/05-generateur.png) | ![Coffre](docs/captures/06-coffre.png) |
+| **Entrée** | **Clavier** | **Anti-force brute** |
+| ![Entrée](docs/captures/07-entree.png) | ![Clavier](docs/captures/08-clavier.png) | ![Anti-force brute](docs/captures/09-anti-force-brute.png) |
+
 ## Compiler et flasher
 
 Prérequis : ESP-IDF 5.5.
