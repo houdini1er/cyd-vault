@@ -1,5 +1,7 @@
 # CYD Vault
 
+[![Release](https://img.shields.io/github/v/release/houdini1er/cyd-vault)](https://github.com/houdini1er/cyd-vault/releases/latest)
+
 Générateur de mots de passe et coffre-fort chiffré **hors ligne** pour la carte NM-CYD-C5 (ESP32-C5, écran tactile 320×240).
 
 - Coffre chiffré en AES-256-GCM, clé dérivée du mot de passe maître (PBKDF2)
