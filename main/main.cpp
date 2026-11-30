@@ -402,7 +402,7 @@ static bool keyboard(const char* head, char* out, size_t size, bool secret, size
         char k[2] = {LAYERS[layer][r][c], 0};
         drawBtn(Btn{c * 32, 60 + r * 36, 32, 36}, k);
       }
-    drawBtn(cancel, "ANNUL", T_DANGER);
+    drawBtn(cancel, "ESC", T_DANGER);  // 5 lettres ne tiennent pas en grand dans 64 px
     drawBtn(shift, "MAJ", layer == 1 ? T_ON : T_NAV);
     drawBtn(sym, "#+=", layer == 2 ? T_ON : T_NAV);
     drawBtn(space, "ESP", T_NAV);
