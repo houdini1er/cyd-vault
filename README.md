@@ -1,6 +1,7 @@
 # CYD Vault
 
 [![Release](https://img.shields.io/github/v/release/houdini1er/cyd-vault)](https://github.com/houdini1er/cyd-vault/releases/latest)
+[![Licence](https://img.shields.io/github/license/houdini1er/cyd-vault)](LICENSE)
 
 Générateur de mots de passe et coffre-fort chiffré **hors ligne** pour la carte NM-CYD-C5 (ESP32-C5, écran tactile 320×240).
 
@@ -37,3 +38,7 @@ Les dépendances (LovyanGFX, littlefs) sont téléchargées automatiquement au p
 Si l'écran n'affiche pas les bonnes couleurs, voir les options commentées dans `main/CMakeLists.txt`.
 
 > Un mot de passe maître oublié rend le coffre définitivement illisible.
+
+## Licence
+
+Distribué sous licence MIT, voir [LICENSE](LICENSE). Les bibliothèques téléchargées au build (LovyanGFX, littlefs) gardent leurs propres licences.
