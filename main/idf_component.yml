@@ -1,0 +1,5 @@
+dependencies:
+  idf: ">=5.5"
+  joltwallet/littlefs: "^1.16.0"
+  LovyanGFX:
+    git: https://github.com/lovyan03/LovyanGFX.git

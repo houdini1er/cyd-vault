@@ -1,0 +1,8 @@
+# Genere par ESP-IDF
+build/
+managed_components/
+sdkconfig.old
+
+# Sauvegardes et images de flash : jamais dans le depot
+*.bin
+*.avant-theme

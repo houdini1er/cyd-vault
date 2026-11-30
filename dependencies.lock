@@ -1,0 +1,30 @@
+dependencies:
+  LovyanGFX:
+    component_hash: 4d2a9f12ae0c0e8969aad469ac72577fb65254ae9aa8aeacec8731a358a6c069
+    dependencies: []
+    source:
+      git: https://github.com/lovyan03/LovyanGFX.git
+      path: .
+      type: git
+    version: 6b09d5c3bec906ad1b4b736ef5bb0060f097cdf9
+  idf:
+    source:
+      type: idf
+    version: 5.5.5
+  joltwallet/littlefs:
+    component_hash: f633efcd615b58206ec1b131591f7fc5b212716603ebc24697900aab71e9d3bd
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.23.3
+direct_dependencies:
+- LovyanGFX
+- idf
+- joltwallet/littlefs
+manifest_hash: fec439e63e86aeb51fa40005a3945ea2d6bb4f54d3c634833f349e2c3c94d303
+target: esp32c5
+version: 2.0.0
