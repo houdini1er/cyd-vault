@@ -9,12 +9,15 @@ Générateur de mots de passe et coffre-fort chiffré **hors ligne** pour la car
 - Wi-Fi et Bluetooth jamais démarrés
 - Générateur basé sur le générateur aléatoire matériel, avec jauge d'entropie
 - Délai croissant après plusieurs mots de passe faux, verrouillage automatique après 2 min
+- Modification des entrées, affichage d'un mot de passe en QR code
 - Sauvegarde et restauration chiffrées sur carte SD (FAT32)
 - Interface au thème cyber-sécurité (LovyanGFX)
 
 ## Captures d'écran
 
-> Rendus simulés : les écrans sont redessinés à partir du code de `main/main.cpp` (mêmes couleurs, positions et police que sur la carte), avec des données d'exemple. Ce ne sont pas des photos de l'écran.
+> Rendus simulés : les écrans sont redessinés à partir du code de `main/main.cpp` (mêmes couleurs, positions et police que sur la carte), avec des données d'exemple. Ce ne sont pas des photos de l'écran. Ils montrent encore l'ancienne police 6×8.
+
+> Le QR code affiche le mot de passe en clair : l'appli photo du téléphone peut le garder dans son historique ou proposer une recherche web. Préférez une appli de lecture QR hors ligne.
 
 | Démarrage | Écran verrouillé | Déchiffrement |
 |:-:|:-:|:-:|

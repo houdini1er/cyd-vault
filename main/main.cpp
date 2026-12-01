@@ -74,6 +74,31 @@ constexpr uint16_t C_TEXT = 0xCFFD;       // #C8FFE8 texte courant
 
 enum Tone : uint8_t { T_GO, T_NAV, T_DANGER, T_ON, T_OFF };
 
+// ---------------------------------------------------------------- Polices
+// Polices vectorielles (DejaVu) a la place de la police 6x8 agrandie
+static const lgfx::IFont* const FONTS[4] = {&fonts::DejaVu9, &fonts::DejaVu12, &fonts::DejaVu18,
+                                            &fonts::DejaVu24};
+enum FontSize : uint8_t { F_TINY, F_SMALL, F_BIG, F_HUGE };
+
+static void useFont(int size) {
+  lcd.setFont(FONTS[size]);
+  lcd.setTextSize(1);
+}
+
+// Plus grande police (jusqu'a 'size') dans laquelle le texte tient en largeur
+static void fitFont(const char* s, int maxW, int size = F_BIG) {
+  for (; size > F_TINY; size--) {
+    useFont(size);
+    if (lcd.textWidth(s) <= maxW) return;
+  }
+  useFont(F_TINY);
+}
+
+// Texte a chasse fixe (mots de passe, saisie) : un caractere par case
+constexpr int CELL = 14;   // FreeMonoBold12pt7b avance de 14 px
+constexpr int COLS = 22;   // 22 x 14 = 308 px
+constexpr int ROW_H = 20;
+
 // ---------------------------------------------------------------- Interface
 struct Btn {
   int x, y, w, h;
@@ -85,6 +110,7 @@ struct Drawn {
   Btn b;
   Tone t;
   bool menu;
+  uint8_t size;  // police maximale
   char label[28];
   char tag[8];
 };
@@ -130,24 +156,27 @@ static void renderBtn(const Drawn& d, bool pressed) {
   frame(b.x + 1, b.y + 1, b.w - 2, b.h - 2, line, fill);
   lcd.setTextColor(text, fill);
   if (d.menu) {
-    size_t need = strlen(d.label) * 12 + 24 + strlen(d.tag) * 6;
-    lcd.setTextSize(need <= (size_t)b.w ? 2 : 1);
+    useFont(F_TINY);
+    int tagW = d.tag[0] ? lcd.textWidth(d.tag) + 8 : 0;
+    fitFont(d.label, b.w - 24 - tagW, d.size);
+    lcd.setTextColor(text, fill);
     lcd.setTextDatum(textdatum_t::middle_left);
     lcd.drawString(d.label, b.x + 12, b.y + b.h / 2 + 1);
     if (d.tag[0]) {
-      lcd.setTextSize(1);
+      useFont(F_TINY);
       lcd.setTextColor(pressed ? C_BG : C_MUTED, fill);
       lcd.setTextDatum(textdatum_t::middle_right);
       lcd.drawString(d.tag, b.x + b.w - 12, b.y + b.h / 2 + 1);
     }
   } else {
-    lcd.setTextSize(strlen(d.label) * 12 <= (size_t)b.w - 8 ? 2 : 1);
+    fitFont(d.label, b.w - 8, d.size);
     lcd.setTextDatum(textdatum_t::middle_center);
     lcd.drawString(d.label, b.x + b.w / 2, b.y + b.h / 2 + 1);
   }
 }
 
-static void addBtn(const Btn& b, const char* label, Tone t, bool menu, const char* tag) {
+static void addBtn(const Btn& b, const char* label, Tone t, bool menu, const char* tag,
+                   uint8_t size) {
   int i = 0;
   while (i < drawnCount && !(drawn[i].b.x == b.x && drawn[i].b.y == b.y &&
                              drawn[i].b.w == b.w && drawn[i].b.h == b.h))
@@ -160,20 +189,22 @@ static void addBtn(const Btn& b, const char* label, Tone t, bool menu, const cha
   d.b = b;
   d.t = t;
   d.menu = menu;
+  d.size = size;
   strlcpy(d.label, label, sizeof(d.label));
   strlcpy(d.tag, tag ? tag : "", sizeof(d.tag));
   renderBtn(d, false);
 }
 
-static void drawBtn(const Btn& b, const char* label, Tone t = T_GO) {
-  addBtn(b, label, t, false, nullptr);
+// size : police maximale, pour garder une rangee de boutons homogene
+static void drawBtn(const Btn& b, const char* label, Tone t = T_GO, uint8_t size = F_BIG) {
+  addBtn(b, label, t, false, nullptr, size);
 }
 
 // Entree de menu : "> LIBELLE" a gauche, etiquette discrete a droite
 static void menuBtn(const Btn& b, const char* label, Tone t = T_GO, const char* tag = nullptr) {
   char l[28];
   snprintf(l, sizeof(l), "> %s", label);
-  addBtn(b, l, t, true, tag);
+  addBtn(b, l, t, true, tag, F_BIG);
   wipe(l, sizeof(l));
 }
 
@@ -188,8 +219,9 @@ static void flashBtn(int x, int y) {
     }
 }
 
-static void centered(const char* text, int y, int size = 1, uint16_t color = C_TEXT) {
-  lcd.setTextSize(size);
+// size : F_TINY a F_HUGE, reduite si le texte ne tient pas dans l'ecran
+static void centered(const char* text, int y, int size = F_SMALL, uint16_t color = C_TEXT) {
+  fitFont(text, 300, size);
   lcd.setTextColor(color, C_BG);
   lcd.setTextDatum(textdatum_t::middle_center);
   lcd.drawString(text, 160, y);
@@ -199,12 +231,12 @@ static void centered(const char* text, int y, int size = 1, uint16_t color = C_T
 static void header(const char* t, uint16_t color = C_CYAN) {
   lcd.fillRect(0, 0, 320, 24, C_BG);
   lcd.setTextDatum(textdatum_t::middle_left);
-  lcd.setTextSize(strlen(t) <= 20 ? 2 : 1);
+  fitFont(t, 264);
   lcd.setTextColor(color, C_BG);
   lcd.drawString(t, 6, 12);
   uint16_t c = unlocked ? C_GREEN : C_RED;
   lcd.fillCircle(278, 12, 3, c);
-  lcd.setTextSize(1);
+  useFont(F_TINY);
   lcd.setTextColor(c, C_BG);
   lcd.drawString(unlocked ? "OPEN" : "LOCK", 286, 12);
   lcd.drawFastHLine(0, 24, 320, C_CYAN);
@@ -219,7 +251,7 @@ static void title(const char* t) {
 
 static void footer(const char* left, const char* right) {
   lcd.drawFastHLine(0, 226, 320, C_GRID);
-  lcd.setTextSize(1);
+  useFont(F_TINY);
   lcd.setTextColor(C_MUTED, C_BG);
   lcd.setTextDatum(textdatum_t::middle_left);
   lcd.drawString(left, 6, 233);
@@ -247,7 +279,7 @@ static void padlock(int cx, int cy) {
 static void busy(const char* t) {
   title(t);
   char line[54];
-  lcd.setTextSize(1);
+  useFont(F_TINY);
   lcd.setTextDatum(textdatum_t::top_left);
   lcd.setTextColor(C_GRID, C_BG);
   for (int r = 0; r < 16; r++) {
@@ -255,7 +287,8 @@ static void busy(const char* t) {
     lcd.drawString(line, 4, 32 + r * 12);
   }
   frame(40, 100, 240, 40, C_GREEN, C_BG);
-  centered(t, 121, strlen(t) * 12 <= 224 ? 2 : 1, C_GREEN);
+  lcd.fillRect(42, 102, 236, 36, C_BG);
+  centered(t, 121, F_BIG, C_GREEN);
 }
 
 static void splash() {
@@ -268,9 +301,8 @@ static void splash() {
   lcd.setTextDatum(textdatum_t::middle_center);
   lcd.setTextColor(C_GREEN, C_BG);
   lcd.drawString("CYD VAULT", 160, 106);
-  lcd.setFont(&fonts::Font0);
   lcd.drawFastHLine(70, 126, 180, C_CYAN);
-  centered("INITIALISATION...", 142, 1, C_CYAN);
+  centered("INITIALISATION...", 142, F_SMALL, C_CYAN);
   footer("AES-256-GCM", "HORS LIGNE");
 }
 
@@ -282,32 +314,22 @@ static uint16_t charColor(char ch) {
   return C_RED;
 }
 
-static void wrappedPwd(const char* s, int y) {
+// Texte long sur plusieurs lignes, un caractere par case.
+// color == 0 : couleur par famille de caracteres (mots de passe)
+static void wrapped(const char* s, int y, uint16_t color) {
   char ch[2] = {0, 0};
-  lcd.setTextSize(2);
-  lcd.setTextDatum(textdatum_t::top_left);
+  lcd.setFont(&fonts::FreeMonoBold12pt7b);
+  lcd.setTextSize(1);
+  lcd.setTextDatum(textdatum_t::top_center);
   for (size_t i = 0; s[i]; i++) {
     ch[0] = s[i];
-    lcd.setTextColor(charColor(s[i]), C_BG);
-    lcd.drawString(ch, 10 + (i % 25) * 12, y + (i / 25) * 20);
+    lcd.setTextColor(color ? color : charColor(s[i]));
+    lcd.drawString(ch, 10 + (i % COLS) * CELL + CELL / 2, y + (i / COLS) * ROW_H);
   }
   wipe(ch, sizeof(ch));
 }
 
-// Affiche un texte long sur plusieurs lignes (police a chasse fixe)
-static void wrapped(const char* s, int y, uint16_t color) {
-  char line[26];
-  lcd.setTextSize(2);
-  lcd.setTextColor(color, C_BG);
-  lcd.setTextDatum(textdatum_t::top_left);
-  size_t len = strlen(s);
-  for (size_t off = 0; off < len; off += 25) {
-    strlcpy(line, s + off, sizeof(line));
-    lcd.drawString(line, 10, y);
-    y += 20;
-  }
-  wipe(line, sizeof(line));
-}
+static void wrappedPwd(const char* s, int y) { wrapped(s, y, 0); }
 
 // Attend un appui. false = verrouillage automatique (coffre deja efface)
 static bool waitTap(int& x, int& y) {
@@ -337,12 +359,15 @@ static bool waitTap(int& x, int& y) {
 // Panneau de texte encadre
 static void panel(const char* tagline, const char* text, uint16_t line) {
   frame(16, 44, 288, 104, line, C_BG);
-  lcd.fillRect(28, 40, strlen(tagline) * 6 + 8, 9, C_BG);
-  lcd.setTextSize(1);
+  useFont(F_TINY);
+  lcd.fillRect(28, 38, lcd.textWidth(tagline) + 8, 12, C_BG);
   lcd.setTextColor(line, C_BG);
   lcd.setTextDatum(textdatum_t::middle_left);
   lcd.drawString(tagline, 32, 44);
-  centered(text, 96, strlen(text) <= 22 ? 2 : 1);
+  fitFont(text, 270);
+  lcd.setTextColor(C_TEXT, C_BG);
+  lcd.setTextDatum(textdatum_t::middle_center);
+  lcd.drawString(text, 160, 96);
 }
 
 static void message(const char* head, const char* text) {
@@ -369,8 +394,10 @@ static bool confirmBox(const char* head, const char* text) {
   return false;
 }
 
-// Clavier AZERTY. false = annulation ou verrouillage
-static bool keyboard(const char* head, char* out, size_t size, bool secret, size_t minLen) {
+// Clavier AZERTY. false = annulation ou verrouillage (out est alors efface).
+// prefill : partir du contenu actuel de out (modification d'une entree)
+static bool keyboard(const char* head, char* out, size_t size, bool secret, size_t minLen,
+                     bool prefill = false) {
   static const char* LAYERS[3][4] = {
       {"1234567890", "azertyuiop", "qsdfghjklm", "wxcvbn.-_@"},
       {"1234567890", "AZERTYUIOP", "QSDFGHJKLM", "WXCVBN.-_@"},
@@ -379,19 +406,25 @@ static bool keyboard(const char* head, char* out, size_t size, bool secret, size
       space{160, 204, 64, 36}, del{224, 204, 48, 36}, ok{272, 204, 48, 36};
   int layer = 0;
   size_t len = 0;
-  wipe(out, size);
+  if (prefill) {
+    out[size - 1] = 0;
+    len = strlen(out);
+    memset(out + len, 0, size - len);
+  } else {
+    wipe(out, size);
+  }
 
   auto field = [&]() {
-    char shown[26];
-    size_t start = len > 25 ? len - 25 : 0;
+    char shown[COLS + 1];
+    size_t start = len > COLS ? len - COLS : 0;
     size_t n = len - start;
     for (size_t i = 0; i < n; i++)
       shown[i] = (secret && start + i + 1 < len) ? '*' : out[start + i];
     shown[n] = 0;
     lcd.fillRect(0, 26, 320, 32, C_BG);
     frame(2, 28, 316, 28, C_GRID, C_BG);
-    wrapped(shown, 34, secret ? C_GREEN : C_TEXT);
-    if (n < 25) lcd.fillRect(10 + n * 12, 51, 10, 2, C_CYAN);  // curseur
+    wrapped(shown, 33, secret ? C_GREEN : C_TEXT);
+    if (n < COLS) lcd.fillRect(11 + n * CELL, 52, CELL - 2, 2, C_CYAN);  // curseur
     wipe(shown, sizeof(shown));
   };
   auto keys = [&]() {
@@ -600,7 +633,7 @@ static void unlockVault() {
       snprintf(msg, sizeof(msg), "%u s", (unsigned)wait);
       title("ACCES BLOQUE");
       panel("ANTI-FORCE BRUTE", "Trop d'essais : patientez", C_RED);
-      centered(msg, 186, 3, C_RED);
+      centered(msg, 186, F_HUGE, C_RED);
       delay(1000);
     }
   }
@@ -653,24 +686,75 @@ static bool addEntry(const char* password) {
   return ok;
 }
 
+// Mot de passe en QR code, pour le scanner avec un telephone
+static void qrScreen(const Entry& e) {
+  title(e.name);
+  lcd.fillRect(62, 28, 196, 196, TFT_WHITE);  // marge blanche autour du code
+  lcd.qrcode(e.pwd, 72, 38, 176, 1, false);   // version agrandie selon la longueur
+  footer("NE PAS PHOTOGRAPHIER", "TOUCHER = FERMER");
+  int x, y;
+  waitTap(x, y);  // n'importe ou ; le verrouillage auto reste actif
+  lcd.fillRect(62, 28, 196, 196, C_BG);  // pas de QR laisse a l'ecran
+}
+
+static void generatorScreen(int target = -1);
+
+// Modifie un champ. Copie de travail : rien n'est change si on annule
+static void editField(int index, int field) {
+  static const char* HEADS[3] = {"Nom du site", "Identifiant (option)", "Mot de passe"};
+  Entry e = vault.e[index];
+  char* buf = field == 0 ? e.name : field == 1 ? e.user : e.pwd;
+  size_t size = field == 0 ? sizeof(e.name) : field == 1 ? sizeof(e.user) : sizeof(e.pwd);
+  if (keyboard(HEADS[field], buf, size, false, field == 1 ? 0 : 1, true) && unlocked) {
+    vault.e[index] = e;
+    if (commit()) message("OK", "Entree modifiee");
+  }
+  wipe(&e, sizeof(e));
+}
+
+static void editEntry(int index) {
+  const Btn b[5] = {{10, 30, 300, 34}, {10, 68, 300, 34}, {10, 106, 300, 34},
+                    {10, 144, 300, 34}, {10, 186, 300, 34}};
+  int x, y;
+  while (unlocked) {
+    title("MODIFIER");
+    menuBtn(b[0], "NOM DU SITE");
+    menuBtn(b[1], "IDENTIFIANT");
+    menuBtn(b[2], "MOT DE PASSE", T_GO, "CLAVIER");
+    menuBtn(b[3], "MDP GENERE", T_GO, "ALEA");
+    menuBtn(b[4], "RETOUR", T_NAV);
+    footer(vault.e[index].name, "ANNULER = INCHANGE");
+    if (!waitTap(x, y)) return;
+    for (int f = 0; f < 3; f++)
+      if (b[f].hit(x, y)) editField(index, f);
+    if (b[3].hit(x, y)) generatorScreen(index);
+    if (b[4].hit(x, y)) return;
+  }
+}
+
 static void showEntry(int index) {
   bool visible = false;
-  const Btn back{0, 200, 106, 40}, view{106, 200, 108, 40}, remove{214, 200, 106, 40};
+  const Btn back{0, 200, 64, 40}, view{64, 200, 64, 40}, qr{128, 200, 64, 40},
+      edit{192, 200, 64, 40}, remove{256, 200, 64, 40};
   int x, y;
   while (unlocked) {
     const Entry& e = vault.e[index];
     title(e.name);
-    centered("// IDENTIFIANT", 40, 1, C_MUTED);
-    wrapped(e.user[0] ? e.user : "-", 52, C_TEXT);
-    centered("// MOT DE PASSE", 102, 1, C_MUTED);
-    if (visible) wrappedPwd(e.pwd, 116);
-    else wrapped("****************", 116, C_GREEN);
-    drawBtn(back, "RETOUR", T_NAV);
-    drawBtn(view, visible ? "CACHER" : "VOIR", T_GO);
-    drawBtn(remove, "SUPPR.", T_DANGER);
+    centered("// IDENTIFIANT", 38, F_TINY, C_MUTED);
+    wrapped(e.user[0] ? e.user : "-", 50, C_TEXT);
+    centered("// MOT DE PASSE", 102, F_TINY, C_MUTED);
+    if (visible) wrappedPwd(e.pwd, 114);
+    else wrapped("****************", 114, C_GREEN);
+    drawBtn(back, "RETOUR", T_NAV, F_SMALL);
+    drawBtn(view, visible ? "CACHER" : "VOIR", T_GO, F_SMALL);
+    drawBtn(qr, "QR", T_GO, F_SMALL);
+    drawBtn(edit, "MODIF.", T_NAV, F_SMALL);
+    drawBtn(remove, "SUPPR.", T_DANGER, F_SMALL);
     if (!waitTap(x, y)) return;
     if (back.hit(x, y)) return;
     if (view.hit(x, y)) visible = !visible;
+    if (qr.hit(x, y)) qrScreen(e);
+    if (edit.hit(x, y)) editEntry(index);
     if (remove.hit(x, y) && confirmBox("Supprimer ?", "Suppression definitive") && unlocked) {
       for (int i = index; i < vault.count - 1; i++) vault.e[i] = vault.e[i + 1];
       wipe(&vault.e[--vault.count], sizeof(Entry));
@@ -691,7 +775,7 @@ static void listScreen() {
     char head[24];
     snprintf(head, sizeof(head), "COFFRE %d/%d", page + 1, pages);
     title(head);
-    if (!vault.count) centered("COFFRE VIDE", 110, 2, C_MUTED);
+    if (!vault.count) centered("COFFRE VIDE", 110, F_BIG, C_MUTED);
     for (int i = 0; i < PER_PAGE && page * PER_PAGE + i < vault.count; i++) {
       char tag[8];
       snprintf(tag, sizeof(tag), "#%02d", page * PER_PAGE + i + 1);
@@ -750,7 +834,8 @@ static size_t generate(char* out, int len, uint8_t mask, bool noAmbiguous) {
   return n;
 }
 
-static void generatorScreen() {
+// target >= 0 : remplace le mot de passe de cette entree au lieu d'en creer une
+static void generatorScreen(int target) {
   static int len = 20;
   static uint8_t mask = 0x0F;
   static bool noAmbiguous = true;
@@ -774,21 +859,30 @@ static void generatorScreen() {
     drawBtn(m4, "-4");
     drawBtn(m1, "-1");
     snprintf(info, sizeof(info), " %d ", len);
-    centered(info, 116, 2, C_CYAN);
+    centered(info, 116, F_BIG, C_CYAN);
     drawBtn(p1, "+1");
     drawBtn(p4, "+4");
     for (int s = 0; s < 4; s++)
       drawBtn(Btn{s * 80, 134, 80, 32}, LABELS[s], mask & (1 << s) ? T_ON : T_OFF);
     drawBtn(amb, noAmbiguous ? "[x] SANS O0 Il1" : "[ ] SANS O0 Il1", noAmbiguous ? T_ON : T_OFF);
-    drawBtn(back, "RETOUR", T_NAV);
-    drawBtn(again, "NOUVEAU", T_NAV);
-    drawBtn(save, "GARDER", T_ON);
+    uint8_t fs = target < 0 ? F_BIG : F_SMALL;  // "REMPLACER" ne tient pas en grand
+    drawBtn(back, "RETOUR", T_NAV, fs);
+    drawBtn(again, "AUTRE", T_NAV, fs);
+    drawBtn(save, target < 0 ? "GARDER" : "REMPLACER", T_ON, fs);
     if (!waitTap(x, y)) break;
 
     bool regen = false;
     if (back.hit(x, y)) break;
     if (save.hit(x, y)) {
-      if (addEntry(pwd)) break;
+      if (target < 0) {
+        if (addEntry(pwd)) break;
+        continue;
+      }
+      if (confirmBox("Remplacer ?", "Ancien mot de passe perdu") && unlocked) {
+        strlcpy(vault.e[target].pwd, pwd, sizeof(vault.e[target].pwd));
+        if (commit()) message("OK", "Mot de passe remplace");
+        break;
+      }
       continue;
     }
     if (m4.hit(x, y)) { len -= 4; regen = true; }
@@ -814,7 +908,7 @@ static void calibrate() {
   uint16_t cal[8];
   forgetBtns();
   lcd.fillScreen(C_BG);
-  centered("TOUCHEZ LES 4 REPERES", 120, 2, C_CYAN);
+  centered("TOUCHEZ LES 4 REPERES", 120, F_BIG, C_CYAN);
   lcd.calibrateTouch(cal, C_GREEN, C_BG, 20);
   nvs_set_blob(prefs, "cal", cal, sizeof(cal));
   nvs_commit(prefs);
@@ -868,8 +962,8 @@ static void lockedScreen() {
   title("CYD//VAULT");
   grid();
   padlock(160, 62);
-  lcd.fillRect(90, 108, 140, 14, C_BG);
-  centered("[ ACCES RESTREINT ]", 115, 1, C_CYAN);
+  lcd.fillRect(80, 106, 160, 18, C_BG);
+  centered("[ ACCES RESTREINT ]", 115, F_SMALL, C_CYAN);
   drawBtn(primary, exists ? "DEVERROUILLER" : "CREER UN COFFRE", T_ON);
   drawBtn(restore, "RESTAURER SD", T_NAV);
   footer("AES-256-GCM", "HORS LIGNE");
@@ -909,7 +1003,6 @@ static void initHardware() {
   lcd.init();
   lcd.setRotation(1);
   lcd.setBrightness(200);
-  lcd.setFont(&fonts::Font0);
 
   esp_err_t err = nvs_flash_init();
   if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {

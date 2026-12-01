@@ -8,6 +8,13 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Ajouté
 - Ce fichier CHANGELOG.
+- Modification d'une entrée (nom, identifiant, mot de passe au clavier, ou nouveau mot de passe généré). Annuler laisse l'entrée inchangée.
+- Affichage du mot de passe en QR code, pour le scanner avec un téléphone. Toucher l'écran le referme.
+
+### Modifié
+- Polices vectorielles DejaVu à la place de la police 6×8 agrandie. Mots de passe et saisie en FreeMono gras, un caractère par case (22 par ligne).
+- Écran d'une entrée : boutons RETOUR, VOIR, QR, MODIF., SUPPR.
+- Générateur : le bouton NOUVEAU devient AUTRE.
 
 ## [1.0.1] - 2026-11-30
 
