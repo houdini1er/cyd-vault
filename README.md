@@ -15,7 +15,7 @@ Générateur de mots de passe et coffre-fort chiffré **hors ligne** pour la car
 
 ## Captures d'écran
 
-> Rendus simulés : les écrans sont redessinés à partir du code de `main/main.cpp` (mêmes couleurs, positions et police que sur la carte), avec des données d'exemple. Ce ne sont pas des photos de l'écran. Ils montrent encore l'ancienne police 6×8.
+> Rendus simulés : les écrans sont redessinés à partir du code de `main/main.cpp` (mêmes couleurs, positions et police que sur la carte), avec des données d'exemple. Ce ne sont pas des photos de l'écran.
 
 > Le QR code affiche le mot de passe en clair : l'appli photo du téléphone peut le garder dans son historique ou proposer une recherche web. Préférez une appli de lecture QR hors ligne.
 
@@ -26,6 +26,8 @@ Générateur de mots de passe et coffre-fort chiffré **hors ligne** pour la car
 | ![Menu principal](docs/captures/04-menu.png) | ![Générateur](docs/captures/05-generateur.png) | ![Coffre](docs/captures/06-coffre.png) |
 | **Entrée** | **Clavier** | **Anti-force brute** |
 | ![Entrée](docs/captures/07-entree.png) | ![Clavier](docs/captures/08-clavier.png) | ![Anti-force brute](docs/captures/09-anti-force-brute.png) |
+| **QR code** | **Modifier une entrée** | **Réglages** |
+| ![QR code](docs/captures/10-qr-code.png) | ![Modifier une entrée](docs/captures/11-modifier.png) | ![Réglages](docs/captures/12-reglages.png) |
 
 ## Compiler et flasher
 

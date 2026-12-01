@@ -15,6 +15,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 - Polices vectorielles DejaVu à la place de la police 6×8 agrandie. Mots de passe et saisie en FreeMono gras, un caractère par case (22 par ligne).
 - Écran d'une entrée : boutons RETOUR, VOIR, QR, MODIF., SUPPR.
 - Générateur : le bouton NOUVEAU devient AUTRE.
+- README : captures refaites avec les nouvelles polices, plus QR code, Modifier et Réglages.
 
 ## [1.0.1] - 2026-11-30
 
