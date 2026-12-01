@@ -24,6 +24,10 @@ Générateur de mots de passe et coffre-fort chiffré **hors ligne** pour la car
 | **Entrée** | **Clavier** | **Anti-force brute** |
 | ![Entrée](docs/captures/07-entree.png) | ![Clavier](docs/captures/08-clavier.png) | ![Anti-force brute](docs/captures/09-anti-force-brute.png) |
 
+## Édition M5PaperS3
+
+Une version pour la M5Stack PaperS3 (encre électronique 960×540) se trouve dans [`papers3/`](papers3/README.md). Elle ajoute Argon2id, les codes 2FA (TOTP), les phrases de passe et 200 entrées, et sait importer un coffre de la CYD.
+
 ## Compiler et flasher
 
 Prérequis : ESP-IDF 5.5.

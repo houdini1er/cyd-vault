@@ -6,3 +6,8 @@ sdkconfig.old
 # Sauvegardes et images de flash : jamais dans le depot
 *.bin
 *.avant-theme
+
+# Simulateur PaperS3
+papers3/sim/captures/
+papers3/sim/simfs/
+papers3/sdkconfig

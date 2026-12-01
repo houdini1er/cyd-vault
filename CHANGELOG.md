@@ -8,6 +8,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Ajouté
 - Ce fichier CHANGELOG.
+- Édition M5PaperS3 (dossier `papers3/`) : interface 960×540 pour encre électronique, coffre v2 (Argon2id + AES-256-GCM, 200 entrées), codes 2FA TOTP, phrases de passe Diceware, date et âge des mots de passe, accès par initiale, horloge sauvegardée, jauge de batterie, bip, extinction automatique, effacement de l'écran au verrouillage, import d'un coffre CYD v1.
+- Tests sur PC (TOTP, calendrier, format du coffre) et simulateur produisant les captures de l'édition PaperS3.
 
 ## [1.0.1] - 2026-11-30
 
