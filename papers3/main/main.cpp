@@ -46,7 +46,6 @@ static const char* SD_OLD = "/sd/cydv2.old";
 static const char* SD_V1 = "/sd/cydvault.bin";  // sauvegarde de la version CYD
 constexpr uint32_t AUTOLOCK_MS = 120000;         // verrouillage apres 2 min sans toucher
 constexpr uint32_t POWEROFF_MS = 300000;         // extinction apres 5 min sur l'ecran verrouille
-constexpr int LOW_BATTERY_MV = 3330;             // ~3 % : verrouillage et extinction
 constexpr size_t MIN_MASTER = 10;
 constexpr uint32_t OLD_DAYS = 365;               // mot de passe a changer apres un an
 
@@ -342,20 +341,6 @@ static int batteryPercent(int mv) {
   return 100;
 }
 
-// Batterie vraiment vide : 3 mesures basses de suite, a 30 s d'intervalle,
-// jamais dans la premiere minute ni sur chargeur
-static bool batteryCritical() {
-  static uint32_t last = 0;
-  static int lowCount = 0;
-  uint32_t now = msNow();
-  if (now < 60000 || now - last < 30000) return false;
-  last = now;
-  int mv = batteryMv();
-  if (mv && mv < LOW_BATTERY_MV && !M5.Power.isCharging()) lowCount++;
-  else lowCount = 0;
-  return lowCount >= 3;
-}
-
 // ---------------------------------------------------------------- Bandeaux
 static void batteryIcon(int x, int y, uint32_t fg, uint32_t bg) {
   int mv = batteryMv();
@@ -522,11 +507,6 @@ static int waitTapFor(int& x, int& y, uint32_t timeoutMs) {
     if (unlocked && now - lastTouch > AUTOLOCK_MS) { lockVault(); return -1; }
     if (!unlocked && now - lastTouch > POWEROFF_MS) { powerOffScreen(); return -1; }
     sampleBattery();
-    if (batteryCritical()) {  // batterie vide : rien ne doit rester affiche
-      lockVault();
-      powerOffScreen();
-      return -1;
-    }
     if (timeoutMs && now - start >= timeoutMs) return 0;
     sleepMs(10);
   }

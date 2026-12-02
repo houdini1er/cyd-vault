@@ -69,7 +69,6 @@ Codes pris en charge : TOTP SHA-1, 6 chiffres, 30 s. C'est le réglage de la gra
 L'encre garde l'image **sans courant** : un écran resté affiché reste lisible même batterie vide. D'où :
 
 - Effacement complet (noir puis blanc) à chaque verrouillage, manuel ou automatique (2 min sans toucher).
-- Verrouillage et extinction quand la batterie descend à 3 % sans chargeur.
 - Effacement de l'écran au démarrage.
 - Extinction après 5 min sur l'écran verrouillé, qui n'affiche alors rien de sensible. Rallumage par le bouton marche.
 
