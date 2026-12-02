@@ -88,7 +88,7 @@ struct SimDisplay : public LGFX_Sprite {
 
 struct SimM5 {
   struct Cfg { bool clear_display, internal_imu, internal_mic, internal_spk, internal_rtc; };
-  struct { int32_t getBatteryLevel() { return 87; } bool isCharging() { return false; } void powerOff() { exit(0); } } Power;
+  struct { int32_t getBatteryLevel() { return 87; } int16_t getBatteryVoltage() { return 4040; } bool isCharging() { return false; } void powerOff() { exit(0); } } Power;
   struct { bool isEnabled() { return false; } bool getDateTime(m5::rtc_datetime_t*) { return false; }
            bool setDateTime(const m5::rtc_datetime_t&) { return true; } } Rtc;
   struct { void tone(float, uint32_t) {} void setVolume(int) {} } Speaker;

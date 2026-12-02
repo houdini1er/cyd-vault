@@ -46,7 +46,7 @@ static const char* SD_OLD = "/sd/cydv2.old";
 static const char* SD_V1 = "/sd/cydvault.bin";  // sauvegarde de la version CYD
 constexpr uint32_t AUTOLOCK_MS = 120000;         // verrouillage apres 2 min sans toucher
 constexpr uint32_t POWEROFF_MS = 300000;         // extinction apres 5 min sur l'ecran verrouille
-constexpr int LOW_BATTERY = 3;                   // % : verrouillage et extinction
+constexpr int LOW_BATTERY_MV = 3330;             // ~3 % : verrouillage et extinction
 constexpr size_t MIN_MASTER = 10;
 constexpr uint32_t OLD_DAYS = 365;               // mot de passe a changer apres un an
 
@@ -297,16 +297,39 @@ static void beep() {
   if (soundOn) M5.Speaker.tone(3200, 12);
 }
 
+// ---------------------------------------------------------------- Batterie
+// Tension en mV, 0 si la mesure n'est pas plausible (lecture ratee, pas de batterie)
+static int batteryMv() {
+  int mv = M5.Power.getBatteryVoltage();
+  return (mv >= 2800 && mv <= 4500) ? mv : 0;
+}
+
+// Batterie vraiment vide : 3 mesures basses de suite, a 30 s d'intervalle,
+// jamais dans la premiere minute ni sur chargeur
+static bool batteryCritical() {
+  static uint32_t last = 0;
+  static int lowCount = 0;
+  uint32_t now = msNow();
+  if (now < 60000 || now - last < 30000) return false;
+  last = now;
+  int mv = batteryMv();
+  if (mv && mv < LOW_BATTERY_MV && !M5.Power.isCharging()) lowCount++;
+  else lowCount = 0;
+  return lowCount >= 3;
+}
+
 // ---------------------------------------------------------------- Bandeaux
 static void batteryIcon(int x, int y, uint32_t fg, uint32_t bg) {
-  int lvl = constrain((int)M5.Power.getBatteryLevel(), 0, 100);
+  int mv = batteryMv();
+  int lvl = mv ? constrain((mv - 3300) * 100 / 850, 0, 100) : 0;
   bool chg = M5.Power.isCharging();
   lcd.drawRect(x, y, 40, 20, fg);
   lcd.drawRect(x + 1, y + 1, 38, 18, fg);
   lcd.fillRect(x + 40, y + 6, 4, 8, fg);
   lcd.fillRect(x + 4, y + 4, 32 * lvl / 100, 12, fg);
   char s[8];
-  snprintf(s, sizeof(s), chg ? "+%d%%" : "%d%%", lvl);
+  if (!mv) strlcpy(s, "--", sizeof(s));
+  else snprintf(s, sizeof(s), chg ? "+%d%%" : "%d%%", lvl);
   text(s, x - 8, y + 10, F_UIB, textdatum_t::middle_right, fg, bg);
 }
 
@@ -431,7 +454,7 @@ static int waitTapFor(int& x, int& y, uint32_t timeoutMs) {
 #ifdef PAPER_SIM
   if (simNextTap(x, y)) { lastTouch = msNow(); return 1; }
 #endif
-  uint32_t start = msNow(), released = msNow(), lastBat = 0;
+  uint32_t start = msNow(), released = msNow();
   int32_t tx, ty;
   while (msNow() - released < 60) {  // relachement stable (anti-rebond)
     if (lcd.getTouch(&tx, &ty)) released = msNow();
@@ -451,14 +474,10 @@ static int waitTapFor(int& x, int& y, uint32_t timeoutMs) {
     uint32_t now = msNow();
     if (unlocked && now - lastTouch > AUTOLOCK_MS) { lockVault(); return -1; }
     if (!unlocked && now - lastTouch > POWEROFF_MS) { powerOffScreen(); return -1; }
-    if (now - lastBat > 30000) {  // batterie presque vide : rien ne doit rester affiche
-      lastBat = now;
-      int lvl = M5.Power.getBatteryLevel();
-      if (lvl >= 0 && lvl <= LOW_BATTERY && !M5.Power.isCharging()) {
-        lockVault();
-        powerOffScreen();
-        return -1;
-      }
+    if (batteryCritical()) {  // batterie vide : rien ne doit rester affiche
+      lockVault();
+      powerOffScreen();
+      return -1;
     }
     if (timeoutMs && now - start >= timeoutMs) return 0;
     sleepMs(10);
@@ -1481,7 +1500,11 @@ static void settingsScreen() {
     char kdf[64];
     snprintf(kdf, sizeof(kdf), "Argon2id : %u passes, %u Kio", (unsigned)vKdf.ops,
              (unsigned)vKdf.memKiB);
-    footer(kdf, "SAUVEGARDE /cydv2.bin (FAT32)");
+    char bat[40];
+    int mv = batteryMv();
+    if (mv) snprintf(bat, sizeof(bat), "Batterie %d mV%s", mv, M5.Power.isCharging() ? " (charge)" : "");
+    else strlcpy(bat, "Batterie : mesure indisponible", sizeof(bat));
+    footer(kdf, bat);
     if (!waitTap(x, y)) return;
     if (b[0].hit(x, y)) backupSD();
     else if (b[1].hit(x, y)) restoreSD();
