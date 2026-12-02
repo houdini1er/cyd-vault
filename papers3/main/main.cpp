@@ -506,6 +506,11 @@ static void initPower() {
 
 static int waitTapLoop(int& x, int& y, uint32_t timeoutMs);
 
+// Correction du tactile : x = ax * brut + bx (idem pour y), reglee par calibrateTouch()
+struct TouchCal { float ax = 1, bx = 0, ay = 1, by = 0; };
+static TouchCal tcal;
+static bool rawTouch = false;  // calibration en cours : coordonnees brutes
+
 static int waitTapFor(int& x, int& y, uint32_t timeoutMs) {
   int r = waitTapLoop(x, y, timeoutMs);
   cpuSpeed(true);
@@ -525,10 +530,24 @@ static int waitTapLoop(int& x, int& y, uint32_t timeoutMs) {
   }
   for (;;) {
     if (lcd.getTouch(&tx, &ty)) {
-      sleepMs(15);
-      if (lcd.getTouch(&tx, &ty)) {
-        x = tx;
-        y = ty;
+      // Moyenne des positions pendant l'appui : le premier contact est souvent le bord du doigt
+      int64_t sx = 0, sy = 0;
+      int n = 0;
+      uint32_t t0 = msNow();
+      do {
+        sx += tx;
+        sy += ty;
+        n++;
+        sleepMs(10);
+      } while (lcd.getTouch(&tx, &ty) && msNow() - t0 < 400);
+      if (n >= 2) {  // un effleurement isole est ignore (anti-rebond)
+        float fx = (float)sx / n, fy = (float)sy / n;
+        if (!rawTouch) {
+          fx = tcal.ax * fx + tcal.bx;
+          fy = tcal.ay * fy + tcal.by;
+        }
+        x = constrain((int)lroundf(fx), 0, W - 1);
+        y = constrain((int)lroundf(fy), 0, H - 1);
         lastTouch = msNow();
         beep();
         return 1;
@@ -1543,6 +1562,63 @@ static void clockScreen() {
   }
 }
 
+// Calibration a 5 cibles : droite des moindres carres sur chaque axe
+static bool fitAxis(const int* raw, const int* ref, int n, float& a, float& b) {
+  float sr = 0, st = 0, srr = 0, srt = 0;
+  for (int i = 0; i < n; i++) {
+    sr += raw[i];
+    st += ref[i];
+    srr += (float)raw[i] * raw[i];
+    srt += (float)raw[i] * ref[i];
+  }
+  float d = n * srr - sr * sr;
+  if (fabsf(d) < 1) return false;
+  a = (n * srt - sr * st) / d;
+  b = (st - a * sr) / n;
+  if (a < 0.8f || a > 1.2f || fabsf(b) > 150) return false;
+  for (int i = 0; i < n; i++)  // une cible mal touchee : on refuse
+    if (fabsf(a * raw[i] + b - ref[i]) > 40) return false;
+  return true;
+}
+
+static void saveTouchCal() {
+  nvs_set_blob(prefs, "tcal", &tcal, sizeof(tcal));
+  nvs_commit(prefs);
+}
+
+static void calibrateTouch() {
+  static const int TX[5] = {90, 870, 90, 870, 480}, TY[5] = {130, 130, 470, 470, 300};
+  int rx[5], ry[5];
+  rawTouch = true;
+  for (int i = 0; i < 5; i++) {
+    char head[40];
+    snprintf(head, sizeof(head), "CALIBRATION %d/5", i + 1);
+    title(head);
+    centered("Touchez le centre de la cible", i == 4 ? 420 : 300, F_BIG, C_DARK);
+    lcd.drawCircle(TX[i], TY[i], 24, C_BLACK);
+    lcd.drawCircle(TX[i], TY[i], 25, C_BLACK);
+    lcd.fillRect(TX[i] - 40, TY[i] - 1, 81, 3, C_BLACK);
+    lcd.fillRect(TX[i] - 1, TY[i] - 40, 3, 81, C_BLACK);
+    lcd.fillCircle(TX[i], TY[i], 4, C_BLACK);
+    if (!waitTap(rx[i], ry[i])) { rawTouch = false; return; }
+  }
+  rawTouch = false;
+  TouchCal old = tcal, n;
+  if (!fitAxis(rx, TX, 5, n.ax, n.bx) || !fitAxis(ry, TY, 5, n.ay, n.by)) {
+    message("Calibration", "Mesures incoherentes : recommencez");
+    return;
+  }
+  tcal = n;  // essai : les boutons suivants utilisent deja la nouvelle correction
+  char msg[64];
+  snprintf(msg, sizeof(msg), "Decalage x %+d px, y %+d px. Garder ?",
+           (int)lroundf(n.ax * 480 + n.bx - 480), (int)lroundf(n.ay * 270 + n.by - 270));
+  if (confirmBox("Calibration", msg)) {
+    saveTouchCal();
+  } else {
+    tcal = old;
+  }
+}
+
 static void settingsScreen() {
   const Btn b[8] = {{8, 70, 472, 86},   {480, 70, 472, 86},  {8, 164, 472, 86},
                     {480, 164, 472, 86}, {8, 258, 472, 86},  {480, 258, 472, 86},
@@ -1556,7 +1632,8 @@ static void settingsScreen() {
     menuBtn(b[3], "CHANGER MDP MAITRE", T_GO, nullptr, F_UIB);
     menuBtn(b[4], "DATE ET HEURE", T_GO, clockValid() ? "" : "A REGLER", F_UIB);
     menuBtn(b[5], soundOn ? "SON : OUI" : "SON : NON", T_GO, nullptr, F_UIB);
-    menuBtn(b[6], "RETOUR", T_NAV, nullptr, F_UIB);
+    menuBtn(b[6], "CALIBRER LE TACTILE", T_GO, nullptr, F_UIB);
+    menuBtn(b[7], "RETOUR", T_NAV, nullptr, F_UIB);
     char kdf[64];
     snprintf(kdf, sizeof(kdf), "Argon2id : %u passes, %u Kio", (unsigned)vKdf.ops,
              (unsigned)vKdf.memKiB);
@@ -1576,7 +1653,8 @@ static void settingsScreen() {
       soundOn = !soundOn;
       nvs_set_u8(prefs, "snd", soundOn);
       nvs_commit(prefs);
-    } else if (b[6].hit(x, y)) return;
+    } else if (b[6].hit(x, y)) calibrateTouch();
+    else if (b[7].hit(x, y)) return;
   }
 }
 
@@ -1664,6 +1742,9 @@ static void initHardware() {
   if (nvs_get_u8(prefs, "snd", &u8) == ESP_OK) soundOn = u8;
   if (nvs_get_u8(prefs, "dst", &u8) == ESP_OK) euDst = u8;
   nvs_get_i32(prefs, "tz", &tzMin);
+  TouchCal c;
+  size_t len = sizeof(c);
+  if (nvs_get_blob(prefs, "tcal", &c, &len) == ESP_OK && len == sizeof(c)) tcal = c;
 
   if (sodium_init() < 0) abort();
   initPower();

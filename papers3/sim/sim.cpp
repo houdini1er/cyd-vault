@@ -150,7 +150,11 @@ static void scenario() {
   tap(480, 415, "18-sauvegarde-sd");            // OK message SD
   tap(244, 301);                                // DATE ET HEURE
   tap(158, 492, "19-date-heure");               // ANNULER
-  tap(244, 395);                                // RETOUR
+  tap(244, 395);                                // CALIBRER LE TACTILE
+  tap(90, 130, "19b-calibration");
+  tap(870, 130); tap(90, 470); tap(870, 470); tap(482, 303);
+  tap(670, 415, "19c-calibration-ok");          // OUI
+  tap(716, 395);                                // RETOUR
   tap(795, 365);                                // VERROUILLER
   tap(480, 345, "20-verrouille");               // DEVERROUILLER
   type("cheval"); tap(880, 495, "21-mdp-maitre");

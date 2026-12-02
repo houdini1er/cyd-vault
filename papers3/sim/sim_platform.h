@@ -44,6 +44,8 @@ esp_err_t nvs_get_i32(nvs_handle_t, const char* k, int32_t* v);
 esp_err_t nvs_set_i32(nvs_handle_t, const char* k, int32_t v);
 esp_err_t nvs_get_u8(nvs_handle_t, const char* k, uint8_t* v);
 esp_err_t nvs_set_u8(nvs_handle_t, const char* k, uint8_t v);
+inline esp_err_t nvs_get_blob(nvs_handle_t, const char*, void*, size_t*) { return ESP_FAIL; }
+inline esp_err_t nvs_set_blob(nvs_handle_t, const char*, const void*, size_t) { return ESP_OK; }
 inline esp_err_t nvs_commit(nvs_handle_t) { return ESP_OK; }
 
 struct esp_vfs_littlefs_conf_t { const char* base_path; const char* partition_label; bool format_if_mount_failed; };
