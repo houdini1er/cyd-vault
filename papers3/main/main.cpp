@@ -506,9 +506,19 @@ static void initPower() {
 
 static int waitTapLoop(int& x, int& y, uint32_t timeoutMs);
 
-// Correction du tactile : x = ax * brut + bx (idem pour y), reglee par calibrateTouch()
-struct TouchCal { float ax = 1, bx = 0, ay = 1, by = 0; };
+// Correction du tactile par zones : 3 positions de reference par axe (gauche, centre, droite ;
+// haut, milieu, bas), interpolation lineaire entre elles. Reglee par calibrateTouch()
+constexpr int CAL_X[3] = {90, 480, 870}, CAL_Y[3] = {110, 300, 500};
+struct TouchCal {
+  float rx[3] = {90, 480, 870};   // position brute mesuree pour chaque CAL_X
+  float ry[3] = {110, 300, 500};  // idem pour CAL_Y
+};
 static TouchCal tcal;
+
+static float mapAxis(float raw, const float* r, const int* t) {
+  int i = raw <= r[1] ? 0 : 1;  // segment haut/gauche ou bas/droite, prolonge aux bords
+  return t[i] + (raw - r[i]) * (t[i + 1] - t[i]) / (r[i + 1] - r[i]);
+}
 static bool rawTouch = false;  // calibration en cours : coordonnees brutes
 
 static int waitTapFor(int& x, int& y, uint32_t timeoutMs) {
@@ -533,18 +543,24 @@ static int waitTapLoop(int& x, int& y, uint32_t timeoutMs) {
       // Moyenne des positions pendant l'appui : le premier contact est souvent le bord du doigt
       int64_t sx = 0, sy = 0;
       int n = 0;
-      uint32_t t0 = msNow();
+      int32_t px[40], py[40];
       do {
-        sx += tx;
-        sy += ty;
+        px[n] = tx;
+        py[n] = ty;
         n++;
         sleepMs(10);
-      } while (lcd.getTouch(&tx, &ty) && msNow() - t0 < 400);
+      } while (lcd.getTouch(&tx, &ty) && n < 40);
       if (n >= 2) {  // un effleurement isole est ignore (anti-rebond)
-        float fx = (float)sx / n, fy = (float)sy / n;
+        // Le doigt qui se pose et qui se leve fausse la position : on ecarte les bords
+        int a = n >= 6 ? 2 : 0, b = n >= 6 ? n - 2 : n;
+        for (int i = a; i < b; i++) {
+          sx += px[i];
+          sy += py[i];
+        }
+        float fx = (float)sx / (b - a), fy = (float)sy / (b - a);
         if (!rawTouch) {
-          fx = tcal.ax * fx + tcal.bx;
-          fy = tcal.ay * fy + tcal.by;
+          fx = mapAxis(fx, tcal.rx, CAL_X);
+          fy = mapAxis(fy, tcal.ry, CAL_Y);
         }
         x = constrain((int)lroundf(fx), 0, W - 1);
         y = constrain((int)lroundf(fy), 0, H - 1);
@@ -1562,60 +1578,86 @@ static void clockScreen() {
   }
 }
 
-// Calibration a 5 cibles : droite des moindres carres sur chaque axe
-static bool fitAxis(const int* raw, const int* ref, int n, float& a, float& b) {
-  float sr = 0, st = 0, srr = 0, srt = 0;
-  for (int i = 0; i < n; i++) {
-    sr += raw[i];
-    st += ref[i];
-    srr += (float)raw[i] * raw[i];
-    srt += (float)raw[i] * ref[i];
-  }
-  float d = n * srr - sr * sr;
-  if (fabsf(d) < 1) return false;
-  a = (n * srt - sr * st) / d;
-  b = (st - a * sr) / n;
-  if (a < 0.8f || a > 1.2f || fabsf(b) > 150) return false;
-  for (int i = 0; i < n; i++)  // une cible mal touchee : on refuse
-    if (fabsf(a * raw[i] + b - ref[i]) > 40) return false;
-  return true;
-}
-
 static void saveTouchCal() {
-  nvs_set_blob(prefs, "tcal", &tcal, sizeof(tcal));
+  nvs_set_blob(prefs, "tcal2", &tcal, sizeof(tcal));
   nvs_commit(prefs);
 }
 
+static void crossAt(int x, int y, int r, int t) {
+  lcd.fillRect(x - r, y - t / 2, 2 * r + 1, t, C_BLACK);
+  lcd.fillRect(x - t / 2, y - r, t, 2 * r + 1, C_BLACK);
+}
+
+// Test : une croix la ou la carte detecte le doigt. 1 = garder, 2 = recommencer, 0 = annuler
+static int touchTest() {
+  const Btn keep{8, 66, 300, 70}, again{330, 66, 300, 70}, cancel{652, 66, 300, 70};
+  title("TEST DU TACTILE");
+  drawBtn(keep, "GARDER", T_ON);
+  drawBtn(again, "RECOMMENCER", T_GO);
+  drawBtn(cancel, "ANNULER", T_NAV);
+  centered("Touchez l'ecran : la croix doit tomber sous le doigt", 170, F_UI, C_DARK);
+  // Rangees du bas du clavier, pour verifier les zones difficiles
+  for (int c = 0; c < 12; c++) lcd.drawRect(c * 80 + 2, 374, 76, 72, C_LIGHT);
+  for (int c = 0; c < 6; c++) lcd.drawRect(c * 160 + 2, 454, 156, 82, C_LIGHT);
+  int x, y;
+  while (waitTap(x, y)) {
+    if (keep.hit(x, y)) return 1;
+    if (again.hit(x, y)) return 2;
+    if (cancel.hit(x, y)) return 0;
+    beginDraw(epd_mode_t::epd_fastest);
+    crossAt(x, y, 16, 3);
+    char s[16];
+    snprintf(s, sizeof(s), "%d,%d", x, y);
+    lcd.fillRect(8, 196, 200, 30, C_WHITE);
+    text(s, 16, 211, F_UIB, textdatum_t::middle_left);
+    flush();
+  }
+  return 0;
+}
+
+// Calibration a 9 cibles (3 x 3), dont une rangee a hauteur du bas du clavier
 static void calibrateTouch() {
-  static const int TX[5] = {90, 870, 90, 870, 480}, TY[5] = {130, 130, 470, 470, 300};
-  int rx[5], ry[5];
-  rawTouch = true;
-  for (int i = 0; i < 5; i++) {
-    char head[40];
-    snprintf(head, sizeof(head), "CALIBRATION %d/5", i + 1);
-    title(head);
-    centered("Touchez le centre de la cible", i == 4 ? 420 : 300, F_BIG, C_DARK);
-    lcd.drawCircle(TX[i], TY[i], 24, C_BLACK);
-    lcd.drawCircle(TX[i], TY[i], 25, C_BLACK);
-    lcd.fillRect(TX[i] - 40, TY[i] - 1, 81, 3, C_BLACK);
-    lcd.fillRect(TX[i] - 1, TY[i] - 40, 3, 81, C_BLACK);
-    lcd.fillCircle(TX[i], TY[i], 4, C_BLACK);
-    if (!waitTap(rx[i], ry[i])) { rawTouch = false; return; }
-  }
-  rawTouch = false;
-  TouchCal old = tcal, n;
-  if (!fitAxis(rx, TX, 5, n.ax, n.bx) || !fitAxis(ry, TY, 5, n.ay, n.by)) {
-    message("Calibration", "Mesures incoherentes : recommencez");
-    return;
-  }
-  tcal = n;  // essai : les boutons suivants utilisent deja la nouvelle correction
-  char msg[64];
-  snprintf(msg, sizeof(msg), "Decalage x %+d px, y %+d px. Garder ?",
-           (int)lroundf(n.ax * 480 + n.bx - 480), (int)lroundf(n.ay * 270 + n.by - 270));
-  if (confirmBox("Calibration", msg)) {
-    saveTouchCal();
-  } else {
+  TouchCal old = tcal;
+  for (;;) {
+    float rx[3][3], ry[3][3];  // [rangee][colonne]
+    rawTouch = true;
+    for (int k = 0; k < 9; k++) {
+      int r = k / 3, c = k % 3;
+      char head[40];
+      snprintf(head, sizeof(head), "CALIBRATION %d/9", k + 1);
+      title(head);
+      centered("Touchez le centre de la cible", r == 1 ? 420 : 300, F_BIG, C_DARK);
+      lcd.drawCircle(CAL_X[c], CAL_Y[r], 24, C_BLACK);
+      lcd.drawCircle(CAL_X[c], CAL_Y[r], 25, C_BLACK);
+      crossAt(CAL_X[c], CAL_Y[r], 40, 3);
+      lcd.fillCircle(CAL_X[c], CAL_Y[r], 4, C_BLACK);
+      int x, y;
+      if (!waitTap(x, y)) { rawTouch = false; tcal = old; return; }
+      rx[r][c] = x;
+      ry[r][c] = y;
+    }
+    rawTouch = false;
+    TouchCal n;
+    bool ok = true;
+    for (int i = 0; i < 3; i++) {
+      n.rx[i] = (rx[0][i] + rx[1][i] + rx[2][i]) / 3;  // colonne i
+      n.ry[i] = (ry[i][0] + ry[i][1] + ry[i][2]) / 3;  // rangee i
+      for (int j = 0; j < 3; j++) {  // cible mal touchee ou ecart improbable
+        if (fabsf(rx[j][i] - n.rx[i]) > 60 || fabsf(ry[i][j] - n.ry[i]) > 60) ok = false;
+        if (fabsf(rx[j][i] - CAL_X[i]) > 150 || fabsf(ry[i][j] - CAL_Y[i]) > 150) ok = false;
+      }
+    }
+    ok = ok && n.rx[1] - n.rx[0] > 200 && n.rx[2] - n.rx[1] > 200 && n.ry[1] - n.ry[0] > 100 &&
+         n.ry[2] - n.ry[1] > 100;
+    if (!ok) {
+      if (!confirmBox("Calibration", "Mesures incoherentes. Recommencer ?")) { tcal = old; return; }
+      continue;
+    }
+    tcal = n;  // essai sur l'ecran de test
+    int r = touchTest();
+    if (r == 1) { saveTouchCal(); return; }
     tcal = old;
+    if (r == 0) return;
   }
 }
 
@@ -1744,7 +1786,7 @@ static void initHardware() {
   nvs_get_i32(prefs, "tz", &tzMin);
   TouchCal c;
   size_t len = sizeof(c);
-  if (nvs_get_blob(prefs, "tcal", &c, &len) == ESP_OK && len == sizeof(c)) tcal = c;
+  if (nvs_get_blob(prefs, "tcal2", &c, &len) == ESP_OK && len == sizeof(c)) tcal = c;
 
   if (sodium_init() < 0) abort();
   initPower();

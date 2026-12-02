@@ -46,7 +46,7 @@ Le PaperS3 a sa propre table de partitions : flasher ce firmware **efface le cof
 
 1. **REGLAGES > DATE ET HEURE** : saisir l'heure locale. L'horloge de la carte stocke l'heure UTC et passe seule à l'heure d'été européenne (option activée par défaut, fuseau UTC+1 pour la France). Les codes 2FA ne s'affichent pas tant que l'heure n'est pas réglée.
 2. Créer un coffre, ou importer celui de la CYD (ci-dessous).
-3. Si les touches répondent mal ou à côté : **REGLAGES > CALIBRER LE TACTILE** (5 cibles à toucher en leur centre).
+3. Si les touches répondent mal ou à côté : **REGLAGES > CALIBRER LE TACTILE** (9 cibles à toucher en leur centre, puis écran de test : la croix doit tomber sous le doigt).
 4. Faire une sauvegarde SD (**REGLAGES > SAUVEGARDER SUR SD**, fichier `/cydv2.bin`).
 
 ### Reprendre le coffre de la CYD

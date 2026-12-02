@@ -151,9 +151,11 @@ static void scenario() {
   tap(244, 301);                                // DATE ET HEURE
   tap(158, 492, "19-date-heure");               // ANNULER
   tap(244, 395);                                // CALIBRER LE TACTILE
-  tap(90, 130, "19b-calibration");
-  tap(870, 130); tap(90, 470); tap(870, 470); tap(482, 303);
-  tap(670, 415, "19c-calibration-ok");          // OUI
+  tap(90, 110, "19b-calibration");
+  tap(480, 110); tap(870, 110); tap(90, 300); tap(480, 300); tap(870, 300);
+  tap(90, 500); tap(480, 500); tap(870, 500);
+  tap(200, 490); tap(700, 410);                 // essais sur l'ecran de test
+  tap(158, 101, "19c-test-tactile");            // GARDER
   tap(716, 395);                                // RETOUR
   tap(795, 365);                                // VERROUILLER
   tap(480, 345, "20-verrouille");               // DEVERROUILLER
