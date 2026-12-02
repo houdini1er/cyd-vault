@@ -18,6 +18,7 @@
 #include <driver/spi_master.h>
 #include <esp_attr.h>
 #include <esp_littlefs.h>
+#include <esp_pm.h>
 #include <esp_random.h>
 #include <esp_timer.h>
 #include <esp_vfs_fat.h>
@@ -45,7 +46,7 @@ static const char* SD_PATH = "/sd/cydv2.bin";
 static const char* SD_OLD = "/sd/cydv2.old";
 static const char* SD_V1 = "/sd/cydvault.bin";  // sauvegarde de la version CYD
 constexpr uint32_t AUTOLOCK_MS = 120000;         // verrouillage apres 2 min sans toucher
-constexpr uint32_t POWEROFF_MS = 300000;         // extinction apres 5 min sur l'ecran verrouille
+constexpr uint32_t POWEROFF_MS = 60000;          // extinction apres 1 min sur l'ecran verrouille
 constexpr size_t MIN_MASTER = 10;
 constexpr uint32_t OLD_DAYS = 365;               // mot de passe a changer apres un an
 
@@ -481,7 +482,37 @@ static void groupedPwd(const char* s, int x0, int y0, int maxW, bool phrase = fa
 static void powerOffScreen();
 
 // Attend un appui. 1 = appui, 0 = delai ecoule, -1 = verrouillage automatique
+// Processeur a 80 MHz pendant l'attente d'un appui, 240 MHz le reste du temps
+// (calculs, dessin, rafraichissement de l'encre)
+static esp_pm_lock_handle_t cpuLock = nullptr;
+static bool cpuFast = false;
+
+static void cpuSpeed(bool fast) {
+  if (!cpuLock || fast == cpuFast) return;
+  if (fast) esp_pm_lock_acquire(cpuLock);
+  else esp_pm_lock_release(cpuLock);
+  cpuFast = fast;
+}
+
+static void initPower() {
+  esp_pm_config_t pm = {};
+  pm.max_freq_mhz = 240;
+  pm.min_freq_mhz = 80;
+  pm.light_sleep_enable = false;
+  if (esp_pm_configure(&pm) == ESP_OK &&
+      esp_pm_lock_create(ESP_PM_CPU_FREQ_MAX, 0, "ui", &cpuLock) == ESP_OK)
+    cpuSpeed(true);
+}
+
+static int waitTapLoop(int& x, int& y, uint32_t timeoutMs);
+
 static int waitTapFor(int& x, int& y, uint32_t timeoutMs) {
+  int r = waitTapLoop(x, y, timeoutMs);
+  cpuSpeed(true);
+  return r;
+}
+
+static int waitTapLoop(int& x, int& y, uint32_t timeoutMs) {
   flush();
 #ifdef PAPER_SIM
   if (simNextTap(x, y)) { lastTouch = msNow(); return 1; }
@@ -507,6 +538,7 @@ static int waitTapFor(int& x, int& y, uint32_t timeoutMs) {
     if (unlocked && now - lastTouch > AUTOLOCK_MS) { lockVault(); return -1; }
     if (!unlocked && now - lastTouch > POWEROFF_MS) { powerOffScreen(); return -1; }
     sampleBattery();
+    cpuSpeed(lcd.displayBusy());  // pleine vitesse tant que l'encre se rafraichit
     if (timeoutMs && now - start >= timeoutMs) return 0;
     sleepMs(10);
   }
@@ -1634,6 +1666,7 @@ static void initHardware() {
   nvs_get_i32(prefs, "tz", &tzMin);
 
   if (sodium_init() < 0) abort();
+  initPower();
   loadClock();
 }
 

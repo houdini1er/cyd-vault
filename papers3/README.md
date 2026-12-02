@@ -70,7 +70,8 @@ L'encre garde l'image **sans courant** : un écran resté affiché reste lisible
 
 - Effacement complet (noir puis blanc) à chaque verrouillage, manuel ou automatique (2 min sans toucher).
 - Effacement de l'écran au démarrage.
-- Extinction après 5 min sur l'écran verrouillé, qui n'affiche alors rien de sensible. Rallumage par le bouton marche.
+- Extinction après 1 min sur l'écran verrouillé, qui n'affiche alors rien de sensible : coupure matérielle de l'alimentation (quelques µA), rallumage par le bouton marche.
+- Processeur ramené à 80 MHz pendant l'attente d'un appui, 240 MHz pour les calculs et le rafraîchissement de l'encre.
 
 Le délai croissant après trois mots de passe faux est conservé, comme sur la CYD.
 

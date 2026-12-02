@@ -23,6 +23,13 @@ constexpr esp_err_t ESP_ERR_NVS_NO_FREE_PAGES = 1, ESP_ERR_NVS_NEW_VERSION_FOUND
 void vTaskDelay(uint32_t ms);
 int64_t esp_timer_get_time();
 inline void bootloader_random_enable() {}
+typedef void* esp_pm_lock_handle_t;
+enum { ESP_PM_CPU_FREQ_MAX };
+struct esp_pm_config_t { int max_freq_mhz, min_freq_mhz; bool light_sleep_enable; };
+inline esp_err_t esp_pm_configure(const void*) { return ESP_FAIL; }  // pas de gestion d'energie
+inline esp_err_t esp_pm_lock_create(int, int, const char*, esp_pm_lock_handle_t*) { return ESP_FAIL; }
+inline esp_err_t esp_pm_lock_acquire(esp_pm_lock_handle_t) { return ESP_OK; }
+inline esp_err_t esp_pm_lock_release(esp_pm_lock_handle_t) { return ESP_OK; }
 inline uint32_t esp_random() { return randombytes_random(); }
 inline void esp_fill_random(void* p, size_t n) { randombytes_buf(p, n); }
 
