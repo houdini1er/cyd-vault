@@ -108,6 +108,16 @@ struct SimM5 {
 };
 extern SimM5 M5;
 
+// Saisie USB : pas de port USB dans le simulateur
+inline void esp_restart() { exit(0); }
+namespace usbkb {
+inline bool installed_() { return false; }
+inline bool begin(uint32_t) { return true; }
+inline bool capsLock() { return false; }
+inline int type(const char* s, int& skipped) { skipped = 0; return (int)strlen(s); }
+inline bool key(uint8_t) { return true; }
+}
+
 // Appui suivant du scenario (capture de l'ecran courant avant l'appui)
 bool simNextTap(int& x, int& y);
 

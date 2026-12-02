@@ -2,6 +2,7 @@
 // g++ -std=c++17 -I../main -I../../main host_test.cpp -lsodium -lmbedcrypto -o host_test && ./host_test
 #include <stdio.h>
 #include <stdlib.h>
+#include "azerty_fr.h"
 #include "timeutil.h"
 #include "totp.h"
 #include "vault2.h"
@@ -94,12 +95,33 @@ static void testImportV1() {
   CHECK(b.e[0].created == 1767225600 && b.e[0].totpLen == 0);
 }
 
+static void testAzerty() {
+  KbStroke k;
+  // Tous les caracteres du generateur et du clavier de l'appareil ont une touche
+  const char* all =
+      "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+      "!@#$%^&*()-_=+[]{};:,.?~`\\|\"'<>/ ";
+  for (const char* p = all; *p; p++) {
+    if (!azertyStroke(*p, k)) printf("  sans touche : '%c'\n", *p);
+    CHECK(azertyStroke(*p, k));
+  }
+  CHECK(azertyStroke('a', k) && k.key == 0x14 && k.mod == 0);
+  CHECK(azertyStroke('Q', k) && k.key == 0x04 && k.mod == KB_SHIFT);
+  CHECK(azertyStroke('m', k) && k.key == 0x33);
+  CHECK(azertyStroke('1', k) && k.key == 0x1E && k.mod == KB_SHIFT);
+  CHECK(azertyStroke('0', k) && k.key == 0x27 && k.mod == KB_SHIFT);
+  CHECK(azertyStroke('@', k) && k.key == 0x27 && k.mod == KB_ALTGR && !k.dead);
+  CHECK(azertyStroke('~', k) && k.dead);
+  CHECK(!azertyStroke('\x01', k));
+}
+
 int main() {
   if (sodium_init() < 0) return 1;
   testTotp();
   testCalendar();
   testVault();
   testImportV1();
+  testAzerty();
   printf(failures ? "%d echec(s)\n" : "Tous les tests passent\n", failures);
   return failures ? 1 : 0;
 }

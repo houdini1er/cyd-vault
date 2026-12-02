@@ -28,7 +28,10 @@
 #include <nvs_flash.h>
 #include <sdmmc_cmd.h>
 #include <M5Unified.h>
+#include <esp_system.h>
+#include "usb_keyboard.h"
 #endif
+#include "azerty_fr.h"
 #include "timeutil.h"
 #include "totp.h"
 #include "vault2.h"
@@ -1262,6 +1265,8 @@ static bool addEntry(const char* password) {
 }
 
 static void totpScreen(int index);
+static void usbScreen(int index);
+static bool needClock();
 
 static bool addTotp(Item& e) {
   char b32[100];
@@ -1285,8 +1290,8 @@ static bool addTotp(Item& e) {
 
 static void showEntry(int index) {
   bool visible = false;
-  const Btn back{8, 452, 180, 80}, view{190, 452, 190, 80}, otp{382, 452, 150, 80},
-      change{534, 452, 226, 80}, remove{762, 452, 190, 80};
+  const Btn back{8, 452, 148, 80}, view{158, 452, 160, 80}, otp{320, 452, 124, 80},
+      usb{446, 452, 124, 80}, change{572, 452, 200, 80}, remove{774, 452, 178, 80};
   int x, y;
   while (unlocked && index < vault.count) {
     Item& e = vault.e[index];
@@ -1310,13 +1315,15 @@ static void showEntry(int index) {
       text("> A CHANGER : plus d'un an", 24, 400, F_UIB, textdatum_t::middle_left);
     if (e.totpLen) text("2FA ACTIVE", 936, 360, F_UIB, textdatum_t::middle_right);
 
-    drawBtn(back, "RETOUR", T_NAV);
-    drawBtn(view, visible ? "CACHER" : "VOIR", T_GO);
-    drawBtn(otp, "2FA", e.totpLen ? T_ON : T_GO);
-    drawBtn(change, "CHANGER", T_GO);
-    drawBtn(remove, "SUPPR.", T_DANGER);
+    drawBtn(back, "RETOUR", T_NAV, F_UIB);
+    drawBtn(view, visible ? "CACHER" : "VOIR", T_GO, F_UIB);
+    drawBtn(otp, "2FA", e.totpLen ? T_ON : T_GO, F_UIB);
+    drawBtn(usb, "USB", T_GO, F_UIB);
+    drawBtn(change, "CHANGER", T_GO, F_UIB);
+    drawBtn(remove, "SUPPR.", T_DANGER, F_UIB);
     if (!waitTap(x, y)) return;
     if (back.hit(x, y)) return;
+    if (usb.hit(x, y)) usbScreen(index);
     if (view.hit(x, y)) visible = !visible;
     if (otp.hit(x, y)) {
       if (vault.e[index].totpLen) totpScreen(index);
@@ -1342,6 +1349,114 @@ static void showEntry(int index) {
       return;
     }
   }
+}
+
+// ---------------------------------------------------------------- Saisie USB
+// La carte se presente comme un clavier USB et tape dans le champ actif du PC (AZERTY francais).
+// Le port USB quitte alors son role de console et de flash : redemarrage en fin d'utilisation
+static void usbFinish() {
+  if (!usbkb::installed_()) return;
+  lockVault();
+  title("REDEMARRAGE");
+  centered("Retour du port USB en mode normal", 270, F_BIG, C_DARK);
+  flush();
+  lcd.waitDisplay();
+  esp_restart();
+}
+
+static int32_t currentCode(const Item& e) {
+  return totpCode(e.totp, e.totpLen, (uint64_t)time(nullptr) / e.period, e.digits);
+}
+
+static void usbScreen(int index) {
+  static bool enter = false;
+  const Btn bPwd{8, 130, 472, 90}, bUser{480, 130, 472, 90}, bBoth{8, 228, 472, 90},
+      bOtp{480, 228, 472, 90}, bEnter{8, 332, 944, 64}, back{8, 452, 300, 80};
+  int x, y;
+  while (unlocked && index < vault.count) {
+    const Item& e = vault.e[index];
+    bool hasUser = e.user[0] != 0;
+    char head[48];
+    snprintf(head, sizeof(head), "USB : %s", e.name);
+    title(head);
+    text("La carte tape le texte dans le champ actif du PC (clavier AZERTY francais).", 24, 96,
+         F_UI, textdatum_t::middle_left, C_DARK);
+    drawBtn(bPwd, "MOT DE PASSE", T_ON, F_UIB);
+    drawBtn(bUser, "IDENTIFIANT", hasUser ? T_GO : T_OFF, F_UIB);
+    drawBtn(bBoth, "IDENTIFIANT + TAB + MDP", hasUser ? T_GO : T_OFF, F_UIB);
+    drawBtn(bOtp, "CODE 2FA", e.totpLen ? T_GO : T_OFF, F_UIB);
+    drawBtn(bEnter, enter ? "[x] TOUCHE ENTREE A LA FIN" : "[ ] TOUCHE ENTREE A LA FIN",
+            enter ? T_ON : T_OFF, F_UIB);
+    drawBtn(back, usbkb::installed_() ? "TERMINER" : "RETOUR", T_NAV);
+    text("Un PC infecte peut enregistrer les frappes. La carte redemarre apres usage.", 24, 424,
+         F_UI, textdatum_t::middle_left, C_DARK);
+    if (!waitTap(x, y) || back.hit(x, y)) { usbFinish(); return; }
+    if (bEnter.hit(x, y)) { enter = !enter; continue; }
+    int what = bPwd.hit(x, y) ? 1 : (hasUser && bUser.hit(x, y)) ? 2 : (hasUser && bBoth.hit(x, y)) ? 3
+             : (e.totpLen && bOtp.hit(x, y)) ? 4 : 0;
+    if (!what || (what == 4 && !needClock())) continue;
+
+    if (!usbkb::installed_() &&
+        !confirmBox("Saisie USB", "Le port USB devient un clavier jusqu'au redemarrage"))
+      continue;
+    title("CONNEXION USB");
+    centered("Branchez la carte au PC avec un cable USB de donnees", 250, F_BIG, C_DARK);
+    flush();
+    if (!usbkb::begin(15000)) {
+      message("Saisie USB", "PC non detecte : verifiez le cable");
+      usbFinish();
+      return;
+    }
+    if (usbkb::capsLock() &&
+        !(confirmBox("Verr. Maj actif", "Desactivez Verr. Maj sur le PC, puis OUI") && !usbkb::capsLock()))
+      continue;
+
+    // Compte a rebours : le temps de cliquer dans le bon champ du PC
+    const Btn cancel{330, 420, 300, 90};
+    title("SAISIE USB");
+    centered("Cliquez dans le champ du PC qui doit recevoir le texte", 130, F_BIG, C_DARK);
+    drawBtn(cancel, "ANNULER", T_DANGER);
+    bool go = true;
+    for (int sec = 3; sec > 0 && go; sec--) {
+      char n[4];
+      snprintf(n, sizeof(n), "%d", sec);
+      beginDraw(epd_mode_t::epd_fastest);
+      lcd.fillRect(380, 200, 200, 180, C_WHITE);
+      lcd.setFont(F_HUGE);
+      lcd.setTextSize(3);
+      lcd.setTextDatum(textdatum_t::middle_center);
+      lcd.setTextColor(C_BLACK, C_WHITE);
+      lcd.drawString(n, W / 2, 290);
+      lcd.setTextSize(1);
+      flush();
+      uint32_t t0 = msNow();
+      while (go && msNow() - t0 < 1000) {
+        int r = waitTapFor(x, y, 1000 - (msNow() - t0));
+        if (r < 0) { usbFinish(); return; }
+        if (r > 0 && cancel.hit(x, y)) go = false;
+      }
+    }
+    if (!go || !unlocked) continue;
+
+    char buf[V2_USER + V2_PWD + 4];
+    buf[0] = 0;
+    if (what == 1) strlcpy(buf, e.pwd, sizeof(buf));
+    if (what == 2) strlcpy(buf, e.user, sizeof(buf));
+    if (what == 3) snprintf(buf, sizeof(buf), "%s\t%s", e.user, e.pwd);
+    if (what == 4) snprintf(buf, sizeof(buf), "%0*ld", (int)constrain(e.digits, 6, 8),
+                            (long)(currentCode(e) % 100000000));
+    int skipped = 0;
+    int sent = usbkb::type(buf, skipped);
+    int len = (int)strlen(buf);
+    wipe(buf, sizeof(buf));
+    if (enter && sent + skipped == len) usbkb::key(KEY_ENTER);
+    char msg[64];
+    if (sent + skipped < len) snprintf(msg, sizeof(msg), "Interrompu : %d/%d caracteres", sent, len);
+    else if (skipped) snprintf(msg, sizeof(msg), "%d envoye(s), %d caractere(s) impossible(s)", sent, skipped);
+    else snprintf(msg, sizeof(msg), "%d caractere(s) envoye(s)", sent);
+    message("Saisie USB", msg);
+  }
+  usbFinish();
 }
 
 static void listScreen() {

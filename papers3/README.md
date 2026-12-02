@@ -65,6 +65,17 @@ Codes pris en charge : TOTP SHA-1, 6 chiffres, 30 s. C'est le réglage de la gra
 
 > Garder les codes 2FA dans le même coffre que les mots de passe est pratique, mais un attaquant qui obtient le mot de passe maître obtient alors les deux. Pour les comptes les plus sensibles (banque, messagerie principale), gardez aussi les codes de secours fournis par le site.
 
+### Saisie par USB (la carte tape à votre place)
+
+Branchée au PC, la carte peut se présenter comme un **clavier USB** et taper elle-même le texte dans le champ où se trouve le curseur.
+
+1. Ouvrir l'entrée, toucher **USB**, puis choisir : mot de passe, identifiant, identifiant + Tab + mot de passe (remplit un formulaire de connexion), ou code 2FA. Option : touche Entrée à la fin.
+2. Confirmer le passage en mode clavier, brancher le câble si ce n'est pas fait.
+3. Pendant le compte à rebours de 3 s, cliquer dans le bon champ du PC.
+4. **TERMINER** : la carte redémarre (et se reverrouille) pour rendre au port USB son rôle normal (console, flash).
+
+Disposition prévue : **AZERTY français (Windows)**. Si « Verr. Maj » est actif sur le PC, la carte le signale et n'envoie rien. La carte ne fait qu'envoyer des frappes : elle ne reçoit rien du PC. En revanche, un PC infecté par un enregistreur de frappes capte le texte, comme si vous le tapiez vous-même.
+
 ## Sécurité propre à l'encre électronique
 
 L'encre garde l'image **sans courant** : un écran resté affiché reste lisible même batterie vide. D'où :
@@ -84,7 +95,7 @@ En-tête en clair mais authentifié (`CYDV`, version 2, Argon2id, sel, passes, m
 
 Sans la carte, deux outils vérifient le code :
 
-- `test/host_test.cpp` : codes TOTP (vecteurs officiels de la RFC 6238), décodage Base32, calendrier et heure d'été, chiffrement v2, refus d'un fichier altéré, import v1.
+- `test/host_test.cpp` : codes TOTP (vecteurs officiels de la RFC 6238), décodage Base32, calendrier et heure d'été, chiffrement v2, refus d'un fichier altéré, import v1, table du clavier AZERTY.
   ```
   cd papers3/test
   g++ -std=c++17 -I../main -I../../main host_test.cpp -lsodium -lmbedcrypto -o host_test && ./host_test

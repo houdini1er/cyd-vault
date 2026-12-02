@@ -127,18 +127,20 @@ static void scenario() {
   addManual("sncf", "jdupont", "tgv-1ere");
   tap(480, 167, "08-menu-rempli");              // COFFRE
   tap(244, 94, "09-coffre");                    // 1re entree : amazon
-  tap(287, 492, "10-entree");                   // VOIR
-  tap(475, 492, "11-entree-visible");           // 2FA
+  tap(237, 492, "10-entree");                   // VOIR
+  tap(382, 492, "11-entree-visible");           // 2FA
   type("JBSWY3DPEHPK3PXP"); ok();
-  tap(475, 492);                                // 2FA -> codes
+  tap(382, 492);                                // 2FA -> codes
   tap(158, 492, "12-code-2fa");                 // RETOUR
-  tap(663, 492);                                // CHANGER
+  tap(508, 492, "12b-usb-entree");              // USB
+  tap(158, 492, "12c-usb");                     // RETOUR
+  tap(672, 492);                                // CHANGER
   tap(205, 415, "13-changer");                  // GENERER
   tap(158, 492, "14-nouveau-mdp");              // RETOUR
   tap(99, 492);                                 // RETOUR entree
   for (int row : {0, 3}) {                      // 2FA aussi pour github et doctolib
     tap(row ? 244 : 716, 94 + row * 56);
-    tap(457, 492);
+    tap(382, 492);
     type(row ? "MFRGGZDFMZTWQ2LK" : "GEZDGNBVGY3TQOJQ"); ok();
     tap(99, 492);
   }
