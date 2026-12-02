@@ -298,10 +298,39 @@ static void beep() {
 }
 
 // ---------------------------------------------------------------- Batterie
-// Tension en mV, 0 si la mesure n'est pas plausible (lecture ratee, pas de batterie)
-static int batteryMv() {
-  int mv = M5.Power.getBatteryVoltage();
-  return (mv >= 2800 && mv <= 4500) ? mv : 0;
+// La tension chute pendant un rafraichissement de l'encre : mesures seulement ecran au repos,
+// mediane de 9 lectures, puis moyenne glissante. 0 = pas encore de mesure plausible
+static int batFilt = 0;
+
+static void sampleBattery(bool force = false) {
+  static uint32_t last = 0;
+  uint32_t now = msNow();
+  if (!force && (now - last < 5000 || lcd.displayBusy())) return;
+  last = now;
+  int v[9], n = 0;
+  for (int i = 0; i < 9; i++) {
+    int mv = M5.Power.getBatteryVoltage();
+    if (mv >= 2800 && mv <= 4500) v[n++] = mv;
+  }
+  if (n < 5) return;
+  for (int i = 1; i < n; i++)  // tri par insertion (9 valeurs)
+    for (int j = i; j > 0 && v[j - 1] > v[j]; j--) std::swap(v[j - 1], v[j]);
+  batFilt = batFilt ? (batFilt * 7 + v[n / 2]) / 8 : v[n / 2];
+}
+
+static int batteryMv() { return batFilt; }
+
+// Courbe de decharge Li-ion (tension au repos -> %), arrondie a 5 %
+static int batteryPercent(int mv) {
+  static const int MV[] = {3300, 3600, 3700, 3750, 3800, 3870, 3950, 4050, 4150};
+  static const int PC[] = {0, 5, 15, 25, 40, 55, 70, 85, 100};
+  if (mv <= MV[0]) return 0;
+  for (int i = 1; i < 9; i++)
+    if (mv < MV[i]) {
+      int p = PC[i - 1] + (mv - MV[i - 1]) * (PC[i] - PC[i - 1]) / (MV[i] - MV[i - 1]);
+      return (p + 2) / 5 * 5;
+    }
+  return 100;
 }
 
 // Batterie vraiment vide : 3 mesures basses de suite, a 30 s d'intervalle,
@@ -321,7 +350,7 @@ static bool batteryCritical() {
 // ---------------------------------------------------------------- Bandeaux
 static void batteryIcon(int x, int y, uint32_t fg, uint32_t bg) {
   int mv = batteryMv();
-  int lvl = mv ? constrain((mv - 3300) * 100 / 850, 0, 100) : 0;
+  int lvl = mv ? batteryPercent(mv) : 0;
   bool chg = M5.Power.isCharging();
   lcd.drawRect(x, y, 40, 20, fg);
   lcd.drawRect(x + 1, y + 1, 38, 18, fg);
@@ -474,6 +503,7 @@ static int waitTapFor(int& x, int& y, uint32_t timeoutMs) {
     uint32_t now = msNow();
     if (unlocked && now - lastTouch > AUTOLOCK_MS) { lockVault(); return -1; }
     if (!unlocked && now - lastTouch > POWEROFF_MS) { powerOffScreen(); return -1; }
+    sampleBattery();
     if (batteryCritical()) {  // batterie vide : rien ne doit rester affiche
       lockVault();
       powerOffScreen();
@@ -1587,6 +1617,8 @@ static void initHardware() {
   cfg.internal_spk = true;
   cfg.internal_rtc = true;
   M5.begin(cfg);
+  lcd.waitDisplay();  // effacement initial termine : premiere mesure au repos
+  sampleBattery(true);
   if (lcd.width() < lcd.height()) lcd.setRotation(lcd.getRotation() ^ 1);  // paysage
   M5.Speaker.setVolume(80);
 

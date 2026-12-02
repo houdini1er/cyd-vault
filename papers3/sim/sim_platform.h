@@ -84,6 +84,7 @@ struct SimDisplay : public LGFX_Sprite {
   bool getTouch(int32_t*, int32_t*) { return false; }
   void setEpdMode(epd_mode_t) {}
   void waitDisplay() {}
+  bool displayBusy() { return false; }
 };
 
 struct SimM5 {
