@@ -298,9 +298,10 @@ static void beep() {
 }
 
 // ---------------------------------------------------------------- Batterie
-// La tension chute pendant un rafraichissement de l'encre : mesures seulement ecran au repos,
-// mediane de 9 lectures, puis moyenne glissante. 0 = pas encore de mesure plausible
+// La tension chute sous charge (encre, processeur) : on garde le maximum des mesures des
+// 2 dernieres minutes, le plus proche de la tension au repos. 0 = pas de mesure plausible
 static int batFilt = 0;
+static int batNow = 0;  // derniere mediane, pour le diagnostic
 
 static void sampleBattery(bool force = false) {
   static uint32_t last = 0;
@@ -315,7 +316,15 @@ static void sampleBattery(bool force = false) {
   if (n < 5) return;
   for (int i = 1; i < n; i++)  // tri par insertion (9 valeurs)
     for (int j = i; j > 0 && v[j - 1] > v[j]; j--) std::swap(v[j - 1], v[j]);
-  batFilt = batFilt ? (batFilt * 7 + v[n / 2]) / 8 : v[n / 2];
+  static int hist[24];  // 24 mesures x 5 s = 2 min
+  static int count = 0, pos = 0;
+  batNow = v[n / 2];
+  hist[pos] = batNow;
+  pos = (pos + 1) % 24;
+  if (count < 24) count++;
+  int mx = 0;
+  for (int i = 0; i < count; i++) mx = max(mx, hist[i]);
+  batFilt = mx;
 }
 
 static int batteryMv() { return batFilt; }
@@ -350,8 +359,17 @@ static bool batteryCritical() {
 // ---------------------------------------------------------------- Bandeaux
 static void batteryIcon(int x, int y, uint32_t fg, uint32_t bg) {
   int mv = batteryMv();
-  int lvl = mv ? batteryPercent(mv) : 0;
   bool chg = M5.Power.isCharging();
+  // Sans chargeur, le pourcentage affiche ne remonte jamais
+  static int shown = -1;
+  static bool wasChg = false;
+  int lvl = mv ? batteryPercent(mv) : 0;
+  if (mv) {
+    if (shown < 0 || chg || wasChg) shown = lvl;
+    else shown = min(shown, lvl);
+    lvl = shown;
+  }
+  wasChg = chg;
   lcd.drawRect(x, y, 40, 20, fg);
   lcd.drawRect(x + 1, y + 1, 38, 18, fg);
   lcd.fillRect(x + 40, y + 6, 4, 8, fg);
@@ -1530,9 +1548,10 @@ static void settingsScreen() {
     char kdf[64];
     snprintf(kdf, sizeof(kdf), "Argon2id : %u passes, %u Kio", (unsigned)vKdf.ops,
              (unsigned)vKdf.memKiB);
-    char bat[40];
+    char bat[56];
     int mv = batteryMv();
-    if (mv) snprintf(bat, sizeof(bat), "Batterie %d mV%s", mv, M5.Power.isCharging() ? " (charge)" : "");
+    if (mv) snprintf(bat, sizeof(bat), "Batterie %d mV (inst. %d)%s", mv, batNow,
+                     M5.Power.isCharging() ? " charge" : "");
     else strlcpy(bat, "Batterie : mesure indisponible", sizeof(bat));
     footer(kdf, bat);
     if (!waitTap(x, y)) return;
