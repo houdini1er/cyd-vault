@@ -151,6 +151,7 @@ static void scenario() {
   tap(244, 301);                                // DATE ET HEURE
   tap(158, 492, "19-date-heure");               // ANNULER
   tap(244, 395);                                // CALIBRER LE TACTILE
+  tap(480, 300, "19a-calibration-debut");
   tap(90, 110, "19b-calibration");
   tap(480, 110); tap(870, 110); tap(90, 300); tap(480, 300); tap(870, 300);
   tap(90, 500); tap(480, 500); tap(870, 500);

@@ -520,6 +520,7 @@ static float mapAxis(float raw, const float* r, const int* t) {
   return t[i] + (raw - r[i]) * (t[i + 1] - t[i]) / (r[i + 1] - r[i]);
 }
 static bool rawTouch = false;  // calibration en cours : coordonnees brutes
+static bool waitIdle = false;  // calibration : n'ecouter qu'une fois l'encre rafraichie
 
 static int waitTapFor(int& x, int& y, uint32_t timeoutMs) {
   int r = waitTapLoop(x, y, timeoutMs);
@@ -532,6 +533,8 @@ static int waitTapLoop(int& x, int& y, uint32_t timeoutMs) {
 #ifdef PAPER_SIM
   if (simNextTap(x, y)) { lastTouch = msNow(); return 1; }
 #endif
+  // Le rafraichissement de l'encre perturbe le tactile capacitif
+  if (waitIdle) lcd.waitDisplay();
   uint32_t start = msNow(), released = msNow();
   int32_t tx, ty;
   while (msNow() - released < 60) {  // relachement stable (anti-rebond)
@@ -544,20 +547,26 @@ static int waitTapLoop(int& x, int& y, uint32_t timeoutMs) {
       int64_t sx = 0, sy = 0;
       int n = 0;
       int32_t px[40], py[40];
+      bool busy[40];
       do {
         px[n] = tx;
         py[n] = ty;
+        busy[n] = lcd.displayBusy();
         n++;
         sleepMs(10);
       } while (lcd.getTouch(&tx, &ty) && n < 40);
       if (n >= 2) {  // un effleurement isole est ignore (anti-rebond)
-        // Le doigt qui se pose et qui se leve fausse la position : on ecarte les bords
-        int a = n >= 6 ? 2 : 0, b = n >= 6 ? n - 2 : n;
-        for (int i = a; i < b; i++) {
-          sx += px[i];
-          sy += py[i];
-        }
-        float fx = (float)sx / (b - a), fy = (float)sy / (b - a);
+        // Le doigt qui se pose et qui se leve fausse la position : on ecarte les bords.
+        // Points releves pendant un rafraichissement de l'encre ecartes s'il en reste d'autres
+        int a = n >= 6 ? 2 : 0, b = n >= 6 ? n - 2 : n, cnt = 0;
+        for (int pass = 0; pass < 2 && !cnt; pass++)
+          for (int i = a; i < b; i++)
+            if (pass || !busy[i]) {
+              sx += px[i];
+              sy += py[i];
+              cnt++;
+            }
+        float fx = (float)sx / cnt, fy = (float)sy / cnt;
         if (!rawTouch) {
           fx = mapAxis(fx, tcal.rx, CAL_X);
           fy = mapAxis(fy, tcal.ry, CAL_Y);
@@ -1618,9 +1627,16 @@ static int touchTest() {
 // Calibration a 9 cibles (3 x 3), dont une rangee a hauteur du bas du clavier
 static void calibrateTouch() {
   TouchCal old = tcal;
+  int x, y;
+  title("CALIBRATION");
+  centered("9 cibles vont s'afficher l'une apres l'autre.", 220, F_BIG, C_DARK);
+  centered("Attendez que la cible soit nette, puis touchez son centre.", 280, F_UI, C_DARK);
+  centered("Touchez l'ecran pour commencer", 400, F_BIG);
+  if (!waitTap(x, y)) return;
   for (;;) {
     float rx[3][3], ry[3][3];  // [rangee][colonne]
     rawTouch = true;
+    waitIdle = true;
     for (int k = 0; k < 9; k++) {
       int r = k / 3, c = k % 3;
       char head[40];
@@ -1631,12 +1647,15 @@ static void calibrateTouch() {
       lcd.drawCircle(CAL_X[c], CAL_Y[r], 25, C_BLACK);
       crossAt(CAL_X[c], CAL_Y[r], 40, 3);
       lcd.fillCircle(CAL_X[c], CAL_Y[r], 4, C_BLACK);
-      int x, y;
-      if (!waitTap(x, y)) { rawTouch = false; tcal = old; return; }
+      if (!waitTap(x, y)) { rawTouch = waitIdle = false; tcal = old; return; }
       rx[r][c] = x;
       ry[r][c] = y;
+      beginDraw(epd_mode_t::epd_fastest);  // point detecte, pour information
+      lcd.fillCircle(constrain(x, 0, W - 1), constrain(y, 0, H - 1), 7, C_BLACK);
+      flush();
+      lcd.waitDisplay();
     }
-    rawTouch = false;
+    rawTouch = waitIdle = false;
     TouchCal n;
     bool ok = true;
     for (int i = 0; i < 3; i++) {
