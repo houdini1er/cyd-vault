@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Non publié]
 
+## [2.0.0] - 2026-12-03
+
+Nouvelle édition pour la M5Stack PaperS3. Le firmware de la CYD est identique à la v1.0.1.
+
 ### Ajouté
 - Ce fichier CHANGELOG.
 - Édition M5PaperS3 (dossier `papers3/`) : interface 960×540 pour encre électronique, coffre v2 (Argon2id + AES-256-GCM, 200 entrées), codes 2FA TOTP, phrases de passe Diceware, date et âge des mots de passe, accès par initiale, horloge sauvegardée, jauge de batterie, bip, extinction automatique, effacement de l'écran au verrouillage, import d'un coffre CYD v1.
@@ -35,6 +39,7 @@ Première version publique.
 - Interface au thème cyber-sécurité : boutons à coins coupés, effet d'appui, mots de passe colorés par famille de caractères.
 - Firmware compilé joint à la release : image complète (`0x0`) et application seule (`0x10000`).
 
-[Non publié]: https://github.com/houdini1er/cyd-vault/compare/v1.0.1...HEAD
+[Non publié]: https://github.com/houdini1er/cyd-vault/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/houdini1er/cyd-vault/compare/v1.0.1...v2.0.0
 [1.0.1]: https://github.com/houdini1er/cyd-vault/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/houdini1er/cyd-vault/releases/tag/v1.0.0
