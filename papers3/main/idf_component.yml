@@ -1,0 +1,6 @@
+dependencies:
+  idf: ">=5.5"
+  m5stack/m5unified: ">=0.2.7"
+  espressif/libsodium: "^1.0.20"
+  joltwallet/littlefs: "^1.16.0"
+  espressif/esp_tinyusb: ">=2.0.0"
