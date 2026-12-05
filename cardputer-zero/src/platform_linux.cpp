@@ -8,6 +8,7 @@
 #include <linux/fb.h>
 #include <linux/input.h>
 #include <linux/kd.h>
+#include <linux/vt.h>
 #include <linux/rfkill.h>
 #include <linux/rtc.h>
 #include <poll.h>
@@ -127,6 +128,16 @@ static void consoleGraphics(bool on) {
     }
   } else if (ttyFd >= 0) {
     ioctl(ttyFd, KDSETMODE, KD_TEXT);
+    // La console ne se redessine pas seule : aller-retour vers une autre console
+    vt_stat vs;
+    if (ioctl(ttyFd, VT_GETSTATE, &vs) == 0) {
+      int cur = vs.v_active, other = cur == 1 ? 2 : 1;
+      if (ioctl(ttyFd, VT_ACTIVATE, other) == 0) {
+        ioctl(ttyFd, VT_WAITACTIVE, other);
+        ioctl(ttyFd, VT_ACTIVATE, cur);
+        ioctl(ttyFd, VT_WAITACTIVE, cur);
+      }
+    }
     close(ttyFd);
     ttyFd = -1;
   }
@@ -339,6 +350,11 @@ int readKey(int timeoutMs) {
     }
     if (r == 0) return 0;
     for (auto& p : fds) {
+      if (ttyInput && p.fd == 0 && (p.revents & (POLLHUP | POLLERR | POLLNVAL)) && !(p.revents & POLLIN)) {
+        ttyInput = false;  // terminal SSH ferme
+        if (kbFds.empty()) return -1;
+        continue;
+      }
       if (!(p.revents & POLLIN)) continue;
       int k = (ttyInput && p.fd == 0) ? readTty() : readEvdev(p.fd);
       if (k) return k;
@@ -352,7 +368,7 @@ bool init(int, char**) {
   sa.sa_handler = onSignal;
   sigaction(SIGINT, &sa, nullptr);
   sigaction(SIGTERM, &sa, nullptr);
-  sigaction(SIGHUP, &sa, nullptr);
+  signal(SIGHUP, SIG_IGN);  // perte de la connexion SSH : le programme continue sur la carte
   signal(SIGPIPE, SIG_IGN);
   if (!openFramebuffer()) return false;
   openKeyboards();
@@ -422,6 +438,30 @@ int batteryPercent(bool& charging) {
 }
 
 // ---------------------------------------------------------------- Radios
+// Lance depuis une connexion SSH : couper le Wi-Fi couperait la connexion
+bool remoteSession() {
+  if (getenv("SSH_CONNECTION") || getenv("SSH_TTY") || getenv("SUDO_SSH")) return true;
+  pid_t pid = getppid();
+  for (int depth = 0; pid > 1 && depth < 16; depth++) {
+    char path[64], comm[64] = "", line[256];
+    snprintf(path, sizeof(path), "/proc/%d/comm", (int)pid);
+    readLine(path, comm, sizeof(comm));
+    if (!strncmp(comm, "sshd", 4) || !strcmp(comm, "dropbear") || !strcmp(comm, "mosh-server"))
+      return true;
+    snprintf(path, sizeof(path), "/proc/%d/stat", (int)pid);
+    pid_t pp = 0;
+    FILE* f = fopen(path, "r");
+    if (!f) break;
+    if (fgets(line, sizeof(line), f)) {
+      const char* q = strrchr(line, ')');
+      if (q) sscanf(q + 1, " %*c %d", &pp);
+    }
+    fclose(f);
+    pid = pp;
+  }
+  return false;
+}
+
 int radioState() {
   DIR* d = opendir("/sys/class/rfkill");
   if (!d) return -1;

@@ -44,6 +44,8 @@ int batteryPercent(bool& charging);
 int radioState();
 // Coupe Wi-Fi et Bluetooth (rfkill). false si refuse (droits)
 bool blockRadios();
+// true si le programme a ete lance depuis une connexion SSH
+bool remoteSession();
 // Regle l'horloge systeme et l'horloge sauvegardee (RTC). false si refuse (droits)
 bool setClock(int64_t utc);
 

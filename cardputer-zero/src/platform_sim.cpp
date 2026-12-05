@@ -150,6 +150,7 @@ int batteryPercent(bool& charging) {
 }
 int radioState() { return 0; }
 bool blockRadios() { return true; }
+bool remoteSession() { return false; }
 bool setClock(int64_t) { return true; }
 
 int listMedia(Media* out, int max) {

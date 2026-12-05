@@ -119,7 +119,7 @@ Ensuite : ouvrir l'entrée, **U**, choisir quoi taper, confirmer, brancher le c�
 
 ## Sécurité propre à Linux
 
-- **Wi-Fi et Bluetooth coupés** au lancement (rfkill), état affiché sur l'écran verrouillé (`HORS LIGNE` ou `WI-FI / BT ACTIFS` en rouge). Option **RÉGLAGES > RADIOS AU DÉMARRAGE** pour les laisser actifs (SSH par exemple).
+- **Wi-Fi et Bluetooth coupés** au lancement (rfkill), état affiché sur l'écran verrouillé (`HORS LIGNE` ou `WI-FI / BT ACTIFS` en rouge). Option **RÉGLAGES > RADIOS AU DÉMARRAGE** pour les laisser actifs. **Lancé depuis SSH, le programme ne coupe rien** (la connexion serait perdue). La coupure reste en place après l'arrêt du programme et après un redémarrage : `sudo rfkill unblock all` sur la carte pour retrouver le Wi-Fi.
 - Mémoire verrouillée (pas d'écriture des secrets dans la zone d'échange), pas de fichier `core` en cas de plantage, processus non inspectable par un autre utilisateur.
 - Clavier réservé à l'application, console masquée pendant l'exécution.
 - Image effacée de l'écran et de la mémoire à chaque verrouillage et à l'arrêt (`Ctrl+C`, `systemctl stop`).

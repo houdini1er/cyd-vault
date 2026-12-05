@@ -1482,7 +1482,10 @@ static void settingsScreen() {
     if (r == 5) {
       radioOff = !radioOff;
       saveConf();
-      if (radioOff && !plat::blockRadios()) message("Radios", "Refuse : lancer le programme en root");
+      if (radioOff && plat::remoteSession())
+        message("Radios", "Lance par SSH : coupure au prochain lancement sur la carte");
+      else if (radioOff && !plat::blockRadios())
+        message("Radios", "Refuse : lancer le programme en root");
     }
   }
 }
@@ -1559,7 +1562,8 @@ int main(int argc, char** argv) {
   TMP_PATH = dir + "/vault2.tmp";
   CONF_PATH = dir + "/settings.conf";
   loadConf();
-  if (radioOff) plat::blockRadios();
+  // Par SSH, couper le Wi-Fi couperait la connexion : radios laissees (signalees en rouge)
+  if (radioOff && !plat::remoteSession()) plat::blockRadios();
 
   lcd.setColorDepth(16);
   if (!lcd.createSprite(W, H)) { plat::shutdown(); return 1; }
