@@ -1,0 +1,15 @@
+# Lancement de CYD Vault au demarrage, sur l'ecran de la carte.
+# Activer : sudo systemctl enable --now cyd-vault
+[Unit]
+Description=CYD Vault (coffre-fort de mots de passe hors ligne)
+After=systemd-user-sessions.service
+Conflicts=getty@tty1.service
+
+[Service]
+ExecStart=/usr/local/bin/cyd-vault
+Restart=on-failure
+StandardInput=null
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

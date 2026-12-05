@@ -5,20 +5,20 @@
 
 Générateur de mots de passe et coffre-fort chiffré **hors ligne** pour ESP32 : Wi-Fi et Bluetooth ne sont jamais démarrés, les mots de passe ne quittent pas la carte.
 
-Deux éditions :
+Trois éditions :
 
-| | **CYD** (NM-CYD-C5) | **PaperS3** (M5Stack PaperS3) |
-|---|---|---|
-| Puce | ESP32-C5 | ESP32-S3, PSRAM 8 Mo |
-| Écran | TFT couleur 320×240, tactile résistif | Encre électronique 960×540, tactile capacitif |
-| Chiffrement | AES-256-GCM, clé PBKDF2 | AES-256-GCM, clé **Argon2id** |
-| Entrées | 50 | 200, avec accès par initiale |
-| Codes 2FA (TOTP) | – | ✓ (horloge sauvegardée) |
-| Phrases de passe | – | ✓ (liste EFF) |
-| Saisie par USB (clavier) | – | ✓ (AZERTY français) |
-| Batterie | – | ✓, extinction automatique |
-| Dossier | [`main/`](main/) | [`papers3/`](papers3/README.md) |
-| Firmware | [v1.0.1](https://github.com/houdini1er/cyd-vault/releases/tag/v1.0.1) | [v2.0.0](https://github.com/houdini1er/cyd-vault/releases/tag/v2.0.0) |
+| | **CYD** (NM-CYD-C5) | **PaperS3** (M5Stack PaperS3) | **CardputerZero** (M5Stack) |
+|---|---|---|---|
+| Puce | ESP32-C5 | ESP32-S3, PSRAM 8 Mo | Raspberry Pi CM0, Linux |
+| Écran | TFT couleur 320×240, tactile résistif | Encre électronique 960×540, tactile capacitif | LCD couleur 320×170, clavier physique |
+| Chiffrement | AES-256-GCM, clé PBKDF2 | AES-256-GCM, clé **Argon2id** | AES-256-GCM, clé **Argon2id** (16 Mio) |
+| Entrées | 50 | 200, avec accès par initiale | 200, avec recherche au clavier |
+| Codes 2FA (TOTP) | – | ✓ (horloge sauvegardée) | ✓ |
+| Phrases de passe | – | ✓ (liste EFF) | ✓ (liste EFF) |
+| Saisie par USB (clavier) | – | ✓ (AZERTY français) | expérimental |
+| Batterie | – | ✓, extinction automatique | ✓ |
+| Dossier | [`main/`](main/) | [`papers3/`](papers3/README.md) | [`cardputer-zero/`](cardputer-zero/README.md) |
+| Firmware | [v1.0.1](https://github.com/houdini1er/cyd-vault/releases/tag/v1.0.1) | [v2.0.0](https://github.com/houdini1er/cyd-vault/releases/tag/v2.0.0) | à compiler sur la carte |
 
 > Un mot de passe maître oublié rend le coffre définitivement illisible, quelle que soit l'édition.
 
@@ -45,6 +45,22 @@ Deux éditions :
 **Installer** : télécharger `cyd-vault-v2.0.0-papers3-complet.bin` depuis la [release v2.0.0](https://github.com/houdini1er/cyd-vault/releases/tag/v2.0.0), puis, avec Chrome ou Edge, l'écrire à l'adresse `0x0` sur https://espressif.github.io/esptool-js/. Sans rien installer sur le PC.
 
 Documentation complète (premiers pas, 2FA, saisie USB, import CYD, compilation) : [`papers3/README.md`](papers3/README.md).
+
+## Édition CardputerZero
+
+Programme Linux pour la CardputerZero, avec les fonctions de l'édition PaperS3 et le **même format de coffre** : une sauvegarde PaperS3 se restaure telle quelle, un coffre CYD s'importe.
+
+- Interface au clavier physique, thème de la CYD, recherche en tapant dans le coffre
+- Wi-Fi et Bluetooth coupés au lancement, mémoire verrouillée, console masquée
+- Sauvegarde chiffrée sur clé USB
+
+| Écran verrouillé | Coffre | Code 2FA |
+|:-:|:-:|:-:|
+| ![Écran verrouillé](docs/captures-cardputer-zero/21-verrouille.png) | ![Coffre](docs/captures-cardputer-zero/10-coffre.png) | ![Code 2FA](docs/captures-cardputer-zero/13-code-2fa.png) |
+
+> Rendus du simulateur PC, pas des photos. Programme pas encore testé sur une vraie carte.
+
+Installation (compilation sur la carte), utilisation et sécurité : [`cardputer-zero/README.md`](cardputer-zero/README.md).
 
 ## Édition CYD
 
@@ -79,4 +95,4 @@ Si l'écran n'affiche pas les bonnes couleurs, voir les options commentées dans
 
 ## Licence
 
-Distribué sous licence MIT, voir [LICENSE](LICENSE). Les bibliothèques téléchargées au build (LovyanGFX, M5Unified, libsodium, littlefs, TinyUSB) gardent leurs propres licences. Liste de mots de l'édition PaperS3 : *EFF Large Wordlist*, licence CC BY 3.0 US.
+Distribué sous licence MIT, voir [LICENSE](LICENSE). Les bibliothèques téléchargées au build (LovyanGFX, M5Unified, M5GFX, libsodium, littlefs, TinyUSB, Mbed TLS) gardent leurs propres licences. Liste de mots des éditions PaperS3 et CardputerZero : *EFF Large Wordlist*, licence CC BY 3.0 US.

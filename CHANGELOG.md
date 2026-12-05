@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Non publié]
 
+### Ajouté
+- Édition CardputerZero (dossier `cardputer-zero/`) : programme Linux pour la M5Stack CardputerZero (Raspberry Pi CM0, écran 320×170, clavier physique). Même format de coffre que la PaperS3 (Argon2id, ici 16 Mio, + AES-256-GCM, 200 entrées), codes 2FA, générateur et phrases de passe, recherche au clavier dans le coffre, sauvegarde et restauration sur clé USB, import d'un coffre CYD v1, saisie USB expérimentale (gadget HID), Wi-Fi et Bluetooth coupés au lancement, mémoire verrouillée, verrouillage automatique.
+- Simulateur PC de l'édition CardputerZero et ses captures d'écran (`docs/captures-cardputer-zero/`).
+
 ## [2.0.0] - 2026-12-03
 
 Nouvelle édition pour la M5Stack PaperS3. Le firmware de la CYD est identique à la v1.0.1.
