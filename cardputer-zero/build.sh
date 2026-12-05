@@ -17,6 +17,9 @@ fi
 SRC="$M5GFX/src"
 OBJ=$ROOT/.obj
 mkdir -p "$OBJ"
+rm -f "$OBJ"/*.tmp  # compilation interrompue
+# Objets d'une version precedente du script (polices CJK) : a refaire
+ls "$OBJ" | grep -q efont && rm -f "$OBJ"/*
 JOBS=$(nproc 2>/dev/null || echo 2)
 # Peu de memoire (CM0 : 512 Mo) : une compilation a la fois
 MEM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 0)
@@ -35,9 +38,9 @@ done | xargs -r -P "$JOBS" -I{} sh -c '
   f={}; o='"$OBJ"'/$(basename "$f").o
   echo "compilation de $(basename "$f")..."
   case "$f" in
-    *.c) gcc -O2 -ffunction-sections -fdata-sections -DLGFX_LINUX_FB -c -I'"$SRC"' "$f" -o "$o" ;;
-    *) g++ -std=c++17 -O2 -ffunction-sections -fdata-sections -DLGFX_LINUX_FB -c -I'"$SRC"' "$f" -o "$o" ;;
-  esac'
+    *.c) gcc -O2 -ffunction-sections -fdata-sections -DLGFX_LINUX_FB -c -I'"$SRC"' "$f" -o "$o.tmp" ;;
+    *) g++ -std=c++17 -O2 -ffunction-sections -fdata-sections -DLGFX_LINUX_FB -c -I'"$SRC"' "$f" -o "$o.tmp" ;;
+  esac && mv "$o.tmp" "$o"'
 
 CXXFLAGS="-std=c++17 -O2 -Wall -Wno-unused-function -DLGFX_LINUX_FB -DWORDLIST_PATH=\"$ROOT/../papers3/main/wordlist_eff.txt\""
 INC="-Isrc -I../papers3/main -I../main -I$SRC"
