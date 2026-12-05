@@ -26,6 +26,8 @@ Mêmes principes que la version CYD : coffre chiffré **hors ligne**, Wi-Fi et B
 | ![Coffre](../docs/captures-papers3/07-coffre.png) | ![Entrée](../docs/captures-papers3/08-entree-visible.png) | ![Code 2FA](../docs/captures-papers3/09-code-2fa.png) |
 | **Tous les codes 2FA** | **Réglages** | **Date et heure** |
 | ![Codes 2FA](../docs/captures-papers3/10-codes-2fa.png) | ![Réglages](../docs/captures-papers3/11-reglages.png) | ![Date et heure](../docs/captures-papers3/12-date-heure.png) |
+| **Saisie USB** | | |
+| ![Saisie USB](../docs/captures-papers3/13-saisie-usb.png) | | |
 
 ## Compiler et flasher
 
