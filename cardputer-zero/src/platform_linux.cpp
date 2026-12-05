@@ -245,7 +245,12 @@ static void openKeyboards() {
     }
     fprintf(stderr, "cyd-vault : clavier %s (%s)\n", p.c_str(), name);
     kbFds.push_back(fd);
-    if (strstr(name, "tca8418")) builtinFds.push_back(fd);
+    // Clavier de la carte, ou sa copie fournie par le lanceur (meme codes) : tout clavier
+    // qui n'est ni USB ni Bluetooth
+    input_id id = {};
+    ioctl(fd, EVIOCGID, &id);
+    if (strstr(name, "tca8418") || (id.bustype != BUS_USB && id.bustype != BUS_BLUETOOTH))
+      builtinFds.push_back(fd);
   }
 }
 
@@ -311,6 +316,8 @@ static int readEvdev(int fd) {
   while (read(fd, &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
     if (ev.type != EV_KEY) continue;
     int c = ev.code;
+    if (getenv("CYDV_KEYDEBUG"))
+      fprintf(stderr, "cyd-vault : touche code %d valeur %d%s\n", c, ev.value, builtin ? " (carte)" : "");
     if (c == KEY_LEFTSHIFT || c == KEY_RIGHTSHIFT) { shift = ev.value != 0; continue; }
     if (c == KEY_LEFTCTRL || c == KEY_RIGHTCTRL) { ctrl = ev.value != 0; continue; }
     if (c == KEY_CAPSLOCK) { if (ev.value == 1) caps = !caps; continue; }
