@@ -18,9 +18,13 @@ SRC="$M5GFX/src"
 OBJ=$ROOT/.obj
 mkdir -p "$OBJ"
 JOBS=$(nproc 2>/dev/null || echo 2)
+# Peu de memoire (CM0 : 512 Mo) : une compilation a la fois
+MEM_MB=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 0)
+[ "${MEM_MB:-0}" -lt 1500 ] && JOBS=1
 
 # Bibliotheque graphique (dessin en memoire uniquement), compilee une seule fois
-FILES=$(ls "$SRC"/lgfx/v1/*.cpp "$SRC"/lgfx/utility/*.c; find "$SRC/lgfx/Fonts" -name '*.c')
+# Les polices chinoises, japonaises et coreennes (Fonts/*/*.c, 120 Mo) ne servent pas
+FILES=$(ls "$SRC"/lgfx/v1/*.cpp "$SRC"/lgfx/utility/*.c)
 for f in $FILES; do
   o=$OBJ/$(basename "$f").o
   [ -f "$o" ] && continue
