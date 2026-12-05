@@ -60,6 +60,8 @@ static bool writeText(const char* path, const char* s) {
   return ok;
 }
 
+const char* dataDir();
+
 // ---------------------------------------------------------------- Ecran (framebuffer)
 static int fbFd = -1;
 static uint8_t* fbMem = nullptr;
@@ -310,13 +312,21 @@ static int translate(int code) {
   return keyChar(code, shift);
 }
 
+// Diagnostic du clavier : CYDV_KEYDEBUG=1, ou fichier "keydebug" dans le dossier des donnees
+// (pratique quand le programme est lance par le menu : messages dans le journal)
+static bool keyDebug() {
+  static int on = -1;
+  if (on < 0) on = getenv("CYDV_KEYDEBUG") || fileExists((std::string(dataDir()) + "/keydebug").c_str());
+  return on;
+}
+
 static int readEvdev(int fd) {
   bool builtin = std::find(builtinFds.begin(), builtinFds.end(), fd) != builtinFds.end();
   input_event ev;
   while (read(fd, &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
     if (ev.type != EV_KEY) continue;
     int c = ev.code;
-    if (getenv("CYDV_KEYDEBUG"))
+    if (keyDebug())
       fprintf(stderr, "cyd-vault : touche code %d valeur %d%s\n", c, ev.value, builtin ? " (carte)" : "");
     if (c == KEY_LEFTSHIFT || c == KEY_RIGHTSHIFT) { shift = ev.value != 0; continue; }
     if (c == KEY_LEFTCTRL || c == KEY_RIGHTCTRL) { ctrl = ev.value != 0; continue; }
@@ -456,7 +466,7 @@ bool init(int, char**) {
     fprintf(stderr,
             "cyd-vault : le lanceur de la carte (gh0st) utilise deja l'ecran et le clavier.\n"
             "  Lancez CYD Vault depuis le menu de la carte (installation : ./install.sh),\n"
-            "  ou arretez le lanceur : systemctl --user stop APPLaunch (sans sudo).\n");
+            "  Messages du programme lance par le menu : journalctl --user -n 50\n");
     return false;
   }
   if (!openFramebuffer()) return false;

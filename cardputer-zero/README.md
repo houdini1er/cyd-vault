@@ -55,12 +55,7 @@ Le lanceur de la carte (gh0st) tient l'écran et le clavier : CYD Vault se lance
 
 Lancé par le menu, le programme tourne avec le compte `pi`, sans root : il ne coupe pas le Wi-Fi lui-même (l'écran verrouillé affiche l'état des radios ; les couper dans les réglages de la carte), ne monte pas les clés USB (les monter depuis les réglages de la carte, elles apparaissent alors dans la liste) et ne règle pas l'heure.
 
-Pour un essai depuis SSH, arrêter d'abord le lanceur, puis le relancer après :
-```
-systemctl --user stop APPLaunch
-sudo ./cyd-vault
-systemctl --user start APPLaunch
-```
+Les messages du programme lancé par le menu vont dans le journal : `journalctl --user -n 50`. Pour y voir aussi les codes des touches (diagnostic du clavier) : `touch ~/.local/share/cyd-vault/keydebug`, à supprimer ensuite (les touches tapées y apparaissent, mot de passe compris).
 
 ### Sans lanceur (Raspberry Pi OS simple)
 
