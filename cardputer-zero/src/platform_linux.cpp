@@ -121,46 +121,6 @@ static bool openFramebuffer() {
   return true;
 }
 
-// Autres programmes qui dessinent sur le meme ecran (lanceur de la carte) : mis en pause
-// pendant que CYD Vault tourne, relances a la sortie
-static std::vector<pid_t> paused;
-
-static void pauseOtherScreenUsers() {
-  if (getenv("CYDV_NO_PAUSE") || fbReal.empty()) return;
-  DIR* d = opendir("/proc");
-  if (!d) return;
-  pid_t self = getpid();
-  while (dirent* e = readdir(d)) {
-    pid_t pid = (pid_t)atoi(e->d_name);
-    if (pid <= 1 || pid == self) continue;
-    std::string fdDir = std::string("/proc/") + e->d_name + "/fd";
-    DIR* f = opendir(fdDir.c_str());
-    if (!f) continue;
-    bool uses = false;
-    while (dirent* g = readdir(f)) {
-      char target[256];
-      std::string link = fdDir + "/" + g->d_name;
-      ssize_t n = readlink(link.c_str(), target, sizeof(target) - 1);
-      if (n <= 0) continue;
-      target[n] = 0;
-      if (fbReal == target) { uses = true; break; }
-    }
-    closedir(f);
-    if (uses && kill(pid, SIGSTOP) == 0) {
-      char comm[64] = "?";
-      readLine((std::string("/proc/") + e->d_name + "/comm").c_str(), comm, sizeof(comm));
-      fprintf(stderr, "cyd-vault : %s (pid %d) mis en pause, utilise aussi l'ecran\n", comm, (int)pid);
-      paused.push_back(pid);
-    }
-  }
-  closedir(d);
-}
-
-static void resumeOtherScreenUsers() {
-  for (pid_t p : paused) kill(p, SIGCONT);
-  paused.clear();
-}
-
 // La console ne dessine plus sur l'ecran tant que l'application tourne
 static void consoleGraphics(bool on) {
   if (getenv("CYDV_KEEP_CONSOLE")) return;
@@ -222,6 +182,9 @@ void present(lgfx::LGFX_Sprite& img) {
       uint16_t v = src[y * w + x];
       putPixel(x, y, (uint16_t)((v >> 8) | (v << 8)));
     }
+  // Le pilote de l'ecran n'envoie l'image au panneau que sur demande : ioctl d'affichage
+  // de CardPuterZeroOS (GH0ST_FBIO_PRESENT), sinon le "pan" standard du framebuffer
+  if (ioctl(fbFd, _IO('F', 0xC0)) != 0) ioctl(fbFd, FBIOPAN_DISPLAY, &vinfo);
 }
 
 static void clearScreen() {
@@ -273,7 +236,12 @@ static void openKeyboards() {
     if (!isKeyboard(fd)) { close(fd); continue; }
     char name[96] = "?";
     ioctl(fd, EVIOCGNAME(sizeof(name)), name);
-    if (!getenv("CYDV_NO_GRAB")) ioctl(fd, EVIOCGRAB, 1);
+    if (!getenv("CYDV_NO_GRAB") && ioctl(fd, EVIOCGRAB, 1) != 0) {
+      // Deja reserve (lanceur de la carte) : les touches n'arriveraient jamais
+      fprintf(stderr, "cyd-vault : clavier %s (%s) deja reserve par un autre programme\n", p.c_str(), name);
+      close(fd);
+      continue;
+    }
     fprintf(stderr, "cyd-vault : clavier %s (%s)\n", p.c_str(), name);
     kbFds.push_back(fd);
   }
@@ -407,6 +375,46 @@ int readKey(int timeoutMs) {
   }
 }
 
+// ---------------------------------------------------------------- Lanceur de la carte
+static bool isLauncher(const char* comm) {
+  return !strcmp(comm, "gh0st") || !strncmp(comm, "M5CardputerZer", 14) || !strncmp(comm, "APPLaunch", 9);
+}
+
+// Lanceur (gh0st ou APPLaunch) en marche, et CYD Vault lance par lui ou non
+static bool launcherRunning(bool& isParent) {
+  isParent = false;
+  pid_t pid = getppid();
+  for (int depth = 0; pid > 1 && depth < 16; depth++) {
+    char path[64], comm[64] = "", line[256];
+    snprintf(path, sizeof(path), "/proc/%d/comm", (int)pid);
+    readLine(path, comm, sizeof(comm));
+    if (isLauncher(comm)) { isParent = true; return true; }
+    snprintf(path, sizeof(path), "/proc/%d/stat", (int)pid);
+    pid_t pp = 0;
+    FILE* f = fopen(path, "r");
+    if (!f) break;
+    if (fgets(line, sizeof(line), f)) {
+      const char* q = strrchr(line, ')');
+      if (q) sscanf(q + 1, " %*c %d", &pp);
+    }
+    fclose(f);
+    pid = pp;
+  }
+  DIR* d = opendir("/proc");
+  if (!d) return false;
+  bool found = false;
+  while (!found) {
+    dirent* e = readdir(d);
+    if (!e) break;
+    if (atoi(e->d_name) <= 1) continue;
+    char comm[64] = "";
+    readLine((std::string("/proc/") + e->d_name + "/comm").c_str(), comm, sizeof(comm));
+    found = isLauncher(comm);
+  }
+  closedir(d);
+  return found;
+}
+
 // ---------------------------------------------------------------- Demarrage et arret
 static void restoreRadios();
 bool init(int, char**) {
@@ -416,6 +424,14 @@ bool init(int, char**) {
   sigaction(SIGTERM, &sa, nullptr);
   signal(SIGHUP, SIG_IGN);  // perte de la connexion SSH : le programme continue sur la carte
   signal(SIGPIPE, SIG_IGN);
+  bool fromLauncher;
+  if (launcherRunning(fromLauncher) && !fromLauncher && !getenv("CYDV_FORCE")) {
+    fprintf(stderr,
+            "cyd-vault : le lanceur de la carte (gh0st) utilise deja l'ecran et le clavier.\n"
+            "  Lancez CYD Vault depuis le menu de la carte (installation : ./install.sh),\n"
+            "  ou arretez le lanceur : systemctl --user stop APPLaunch (sans sudo).\n");
+    return false;
+  }
   if (!openFramebuffer()) return false;
   openKeyboards();
   if (kbFds.empty()) {
@@ -425,7 +441,6 @@ bool init(int, char**) {
       return false;
     }
   }
-  pauseOtherScreenUsers();
   consoleGraphics(true);
   backlight(true);
   clearScreen();
@@ -445,7 +460,6 @@ void shutdown() {
   releaseMedia();
   hidEnd();
   restoreRadios();
-  resumeOtherScreenUsers();
 }
 
 // ---------------------------------------------------------------- Donnees

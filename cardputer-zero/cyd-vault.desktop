@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=CYD Vault
+Comment=Coffre-fort de mots de passe hors ligne
+Exec=/usr/local/bin/cyd-vault
+Terminal=false

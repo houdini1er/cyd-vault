@@ -33,30 +33,42 @@ Mêmes fonctions et **même format de coffre** que l'édition PaperS3 :
 
 ## Installer sur la carte
 
-Sur la CardputerZero (console ou SSH), avec le système d'origine (Raspberry Pi OS) :
+Sur la CardputerZero, en SSH :
 
 ```
 sudo apt install g++ git libsodium-dev libmbedtls-dev
 git clone https://github.com/houdini1er/cyd-vault.git
 cd cyd-vault/cardputer-zero
-./build.sh        # quelques minutes au premier lancement
+./build.sh
 ./install.sh
-sudo cyd-vault
 ```
 
-`build.sh` télécharge la bibliothèque graphique M5GFX (version figée) au premier lancement, puis produit `./cyd-vault`. `install.sh` copie le programme dans `/usr/local/bin`, le script USB et le service de démarrage.
+`build.sh` télécharge la bibliothèque graphique M5GFX (version figée) au premier lancement, puis produit `./cyd-vault` (10 à 20 min la première fois sur la carte). `install.sh` copie le programme dans `/usr/local/bin` et **l'ajoute au menu de la carte**.
 
-Lancement automatique au démarrage de la carte, à la place de la console :
+### Lancer CYD Vault (système gh0st / APPLaunch)
 
+Le lanceur de la carte (gh0st) tient l'écran et le clavier : CYD Vault se lance **depuis son menu**, pas depuis SSH. Lancé depuis SSH pendant que le lanceur tourne, le programme refuse de démarrer (sinon écran noir et clavier bloqué).
+
+1. `./install.sh`, puis ouvrir **CYD Vault** dans le menu de la carte.
+2. **Réglages > Apps > CYD Vault : désactiver l'isolation** (mot de passe demandé). Dans l'isolation (bac à sable), le dossier personnel de l'application n'est pas garanti durable : le coffre pourrait être perdu. Sans isolation, le coffre est dans `~/.local/share/cyd-vault/` du compte `pi`.
+3. Vérifier une fois : créer le coffre, quitter (**X** sur l'écran verrouillé), rouvrir : le bouton doit indiquer **DEVERROUILLER**.
+
+Lancé par le menu, le programme tourne avec le compte `pi`, sans root : il ne coupe pas le Wi-Fi lui-même (l'écran verrouillé affiche l'état des radios ; les couper dans les réglages de la carte), ne monte pas les clés USB (les monter depuis les réglages de la carte, elles apparaissent alors dans la liste) et ne règle pas l'heure.
+
+Pour un essai depuis SSH, arrêter d'abord le lanceur, puis le relancer après :
 ```
-sudo systemctl enable --now cyd-vault
+systemctl --user stop APPLaunch
+sudo ./cyd-vault
+systemctl --user start APPLaunch
 ```
 
-Pour revenir au lanceur ou à la console : **X** sur l'écran verrouillé, ou `sudo systemctl disable --now cyd-vault`.
+### Sans lanceur (Raspberry Pi OS simple)
 
-### Pourquoi en root
+`install.sh` installe alors un service de démarrage : `sudo systemctl enable --now cyd-vault` lance CYD Vault à la place de la console.
 
-Le programme fonctionne en simple utilisateur (groupes `video` et `input`), mais root est nécessaire pour : couper Wi-Fi et Bluetooth (rfkill), verrouiller la mémoire (aucun secret écrit dans la zone d'échange), monter une clé USB, régler l'horloge et activer le mode clavier USB.
+### Ce que root ajoute (sans lanceur)
+
+Le programme fonctionne en simple utilisateur (groupes `video` et `input`), mais root permet en plus de : couper Wi-Fi et Bluetooth (rfkill), verrouiller la mémoire (aucun secret écrit dans la zone d'échange), monter une clé USB, régler l'horloge et activer le mode clavier USB.
 
 ### Où sont les données
 
@@ -121,7 +133,7 @@ Ensuite : ouvrir l'entrée, **U**, choisir quoi taper, confirmer, brancher le c�
 
 - **Wi-Fi et Bluetooth coupés** au lancement (rfkill), état affiché sur l'écran verrouillé (`HORS LIGNE` ou `WI-FI / BT ACTIFS` en rouge). Option **RÉGLAGES > RADIOS AU DÉMARRAGE** pour les laisser actifs. **Lancé depuis SSH, le programme ne coupe rien** (la connexion serait perdue). La coupure reste en place après l'arrêt du programme et après un redémarrage : `sudo rfkill unblock all` sur la carte pour retrouver le Wi-Fi.
 - Mémoire verrouillée (pas d'écriture des secrets dans la zone d'échange), pas de fichier `core` en cas de plantage, processus non inspectable par un autre utilisateur.
-- Clavier réservé à l'application, console masquée pendant l'exécution. Les autres programmes qui dessinent sur l'écran (lanceur de la carte) sont mis en pause, puis relancés à la sortie.
+- Clavier réservé à l'application, console masquée pendant l'exécution.
 - Image effacée de l'écran et de la mémoire à chaque verrouillage et à l'arrêt (`Ctrl+C`, `systemctl stop`).
 - Délai croissant après trois mots de passe faux, conservé après redémarrage.
 
@@ -136,7 +148,6 @@ Limite : le système Linux lui-même (comptes, SSH, mises à jour) reste à votr
 | `CYDV_KBD` | Clavier à utiliser (par défaut : tous les claviers de `/dev/input`) |
 | `CYDV_DIR` | Dossier des données |
 | `CYDV_KEEP_CONSOLE` | Ne pas masquer la console |
-| `CYDV_NO_PAUSE` | Ne pas mettre en pause les autres programmes qui dessinent sur l'écran (lanceur de la carte) |
 
 Sans clavier détecté (essai par SSH), le programme lit le terminal ; l'image reste sur l'écran de la carte.
 
