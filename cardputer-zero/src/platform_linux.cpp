@@ -364,6 +364,7 @@ int readKey(int timeoutMs) {
 }
 
 // ---------------------------------------------------------------- Demarrage et arret
+static void restoreRadios();
 bool init(int, char**) {
   struct sigaction sa = {};
   sa.sa_handler = onSignal;
