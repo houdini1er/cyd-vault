@@ -26,6 +26,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -397,6 +398,7 @@ void shutdown() {
   if (ttyInput) tcsetattr(0, TCSANOW, &ttySaved);
   releaseMedia();
   hidEnd();
+  restoreRadios();
 }
 
 // ---------------------------------------------------------------- Donnees
@@ -480,16 +482,43 @@ int radioState() {
   return active ? 1 : 0;
 }
 
-bool blockRadios() {
+// Radios actives avant la coupure (index rfkill), rallumees a la sortie du programme :
+// sinon la coupure survit a l'arret et au redemarrage (systemd-rfkill la memorise)
+static std::vector<uint32_t> radiosWereOn;
+
+static bool rfkillWrite(uint32_t idx, uint8_t op, uint8_t type, uint8_t soft) {
   int fd = open("/dev/rfkill", O_WRONLY | O_CLOEXEC);
   if (fd < 0) return false;
   rfkill_event ev = {};
-  ev.type = RFKILL_TYPE_ALL;
-  ev.op = RFKILL_OP_CHANGE_ALL;
-  ev.soft = 1;
+  ev.idx = idx;
+  ev.type = type;
+  ev.op = op;
+  ev.soft = soft;
   bool ok = write(fd, &ev, sizeof(ev)) >= 8;  // taille minimale acceptee par le noyau
   close(fd);
   return ok;
+}
+
+bool blockRadios() {
+  DIR* d = opendir("/sys/class/rfkill");
+  if (d) {
+    while (dirent* e = readdir(d)) {
+      unsigned idx;
+      if (sscanf(e->d_name, "rfkill%u", &idx) != 1) continue;
+      char soft[8] = "1";
+      std::string p = std::string("/sys/class/rfkill/") + e->d_name + "/soft";
+      readLine(p.c_str(), soft, sizeof(soft));
+      if (atoi(soft) == 0 && std::find(radiosWereOn.begin(), radiosWereOn.end(), idx) == radiosWereOn.end())
+        radiosWereOn.push_back(idx);
+    }
+    closedir(d);
+  }
+  return rfkillWrite(0, RFKILL_OP_CHANGE_ALL, RFKILL_TYPE_ALL, 1);
+}
+
+static void restoreRadios() {
+  for (uint32_t idx : radiosWereOn) rfkillWrite(idx, RFKILL_OP_CHANGE, RFKILL_TYPE_ALL, 0);
+  radiosWereOn.clear();
 }
 
 // ---------------------------------------------------------------- Horloge
