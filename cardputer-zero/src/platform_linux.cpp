@@ -5,6 +5,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <linux/fb.h>
 #include <linux/input.h>
 #include <linux/kd.h>
@@ -66,7 +67,8 @@ static size_t fbSize = 0;
 static fb_var_screeninfo vinfo;
 static fb_fix_screeninfo finfo;
 static int rotation = 0;  // 0..3, quart de tour dans le sens horaire
-static int ttyFd = -1;    // console mise en mode graphique
+static int ttyFd = -1;
+static std::string fbReal;  // chemin reel du framebuffer (/dev/fb_lcd est un lien)    // console mise en mode graphique
 
 // Ecran LCD : /dev/fb_lcd, sinon le framebuffer dont le nom evoque le ST7789, sinon /dev/fb0
 static std::string findFramebuffer() {
@@ -110,11 +112,53 @@ static bool openFramebuffer() {
     return false;
   }
   fbMem = (uint8_t*)m;
+  char real[PATH_MAX];
+  if (realpath(dev.c_str(), real)) fbReal = real;
   if (const char* r = getenv("CYDV_ROTATE")) rotation = atoi(r) & 3;
   else if (vinfo.xres < vinfo.yres) rotation = 1;  // ecran expose en portrait
   fprintf(stderr, "cyd-vault : ecran %s %ux%u, %u bits, rotation %d\n", dev.c_str(), vinfo.xres,
           vinfo.yres, vinfo.bits_per_pixel, rotation);
   return true;
+}
+
+// Autres programmes qui dessinent sur le meme ecran (lanceur de la carte) : mis en pause
+// pendant que CYD Vault tourne, relances a la sortie
+static std::vector<pid_t> paused;
+
+static void pauseOtherScreenUsers() {
+  if (getenv("CYDV_NO_PAUSE") || fbReal.empty()) return;
+  DIR* d = opendir("/proc");
+  if (!d) return;
+  pid_t self = getpid();
+  while (dirent* e = readdir(d)) {
+    pid_t pid = (pid_t)atoi(e->d_name);
+    if (pid <= 1 || pid == self) continue;
+    std::string fdDir = std::string("/proc/") + e->d_name + "/fd";
+    DIR* f = opendir(fdDir.c_str());
+    if (!f) continue;
+    bool uses = false;
+    while (dirent* g = readdir(f)) {
+      char target[256];
+      std::string link = fdDir + "/" + g->d_name;
+      ssize_t n = readlink(link.c_str(), target, sizeof(target) - 1);
+      if (n <= 0) continue;
+      target[n] = 0;
+      if (fbReal == target) { uses = true; break; }
+    }
+    closedir(f);
+    if (uses && kill(pid, SIGSTOP) == 0) {
+      char comm[64] = "?";
+      readLine((std::string("/proc/") + e->d_name + "/comm").c_str(), comm, sizeof(comm));
+      fprintf(stderr, "cyd-vault : %s (pid %d) mis en pause, utilise aussi l'ecran\n", comm, (int)pid);
+      paused.push_back(pid);
+    }
+  }
+  closedir(d);
+}
+
+static void resumeOtherScreenUsers() {
+  for (pid_t p : paused) kill(p, SIGCONT);
+  paused.clear();
 }
 
 // La console ne dessine plus sur l'ecran tant que l'application tourne
@@ -381,6 +425,7 @@ bool init(int, char**) {
       return false;
     }
   }
+  pauseOtherScreenUsers();
   consoleGraphics(true);
   backlight(true);
   clearScreen();
@@ -400,6 +445,7 @@ void shutdown() {
   releaseMedia();
   hidEnd();
   restoreRadios();
+  resumeOtherScreenUsers();
 }
 
 // ---------------------------------------------------------------- Donnees

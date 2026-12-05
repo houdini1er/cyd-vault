@@ -121,7 +121,7 @@ Ensuite : ouvrir l'entrée, **U**, choisir quoi taper, confirmer, brancher le c�
 
 - **Wi-Fi et Bluetooth coupés** au lancement (rfkill), état affiché sur l'écran verrouillé (`HORS LIGNE` ou `WI-FI / BT ACTIFS` en rouge). Option **RÉGLAGES > RADIOS AU DÉMARRAGE** pour les laisser actifs. **Lancé depuis SSH, le programme ne coupe rien** (la connexion serait perdue). La coupure reste en place après l'arrêt du programme et après un redémarrage : `sudo rfkill unblock all` sur la carte pour retrouver le Wi-Fi.
 - Mémoire verrouillée (pas d'écriture des secrets dans la zone d'échange), pas de fichier `core` en cas de plantage, processus non inspectable par un autre utilisateur.
-- Clavier réservé à l'application, console masquée pendant l'exécution.
+- Clavier réservé à l'application, console masquée pendant l'exécution. Les autres programmes qui dessinent sur l'écran (lanceur de la carte) sont mis en pause, puis relancés à la sortie.
 - Image effacée de l'écran et de la mémoire à chaque verrouillage et à l'arrêt (`Ctrl+C`, `systemctl stop`).
 - Délai croissant après trois mots de passe faux, conservé après redémarrage.
 
@@ -136,6 +136,7 @@ Limite : le système Linux lui-même (comptes, SSH, mises à jour) reste à votr
 | `CYDV_KBD` | Clavier à utiliser (par défaut : tous les claviers de `/dev/input`) |
 | `CYDV_DIR` | Dossier des données |
 | `CYDV_KEEP_CONSOLE` | Ne pas masquer la console |
+| `CYDV_NO_PAUSE` | Ne pas mettre en pause les autres programmes qui dessinent sur l'écran (lanceur de la carte) |
 
 Sans clavier détecté (essai par SSH), le programme lit le terminal ; l'image reste sur l'écran de la carte.
 
