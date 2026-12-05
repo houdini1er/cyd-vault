@@ -418,17 +418,8 @@ static int getKey(int timeoutMs = -1) {
   }
 }
 
-// Fleches du clavier de la carte sans Fn (; . , /) et touche esc (`)
-static int nav(int k) {
-  switch (k) {
-    case ';': return K_UP;
-    case '.': return K_DOWN;
-    case ',': return K_LEFT;
-    case '/': return K_RIGHT;
-    case '`': return K_ESC;
-  }
-  return k;
-}
+// Fleches : Fn + F/Z/X/C (traduites par le noyau)
+static int nav(int k) { return k; }
 
 static void message(const char* head, const char* msg) {
   title(head);

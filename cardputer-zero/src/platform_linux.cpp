@@ -205,6 +205,7 @@ void backlight(bool on) {
 
 // ---------------------------------------------------------------- Clavier (evdev)
 static std::vector<int> kbFds;
+static std::vector<int> builtinFds;  // clavier de la carte (tca8418)
 static bool ttyInput = false;
 static termios ttySaved;
 static bool shift = false, caps = false, ctrl = false;
@@ -244,6 +245,7 @@ static void openKeyboards() {
     }
     fprintf(stderr, "cyd-vault : clavier %s (%s)\n", p.c_str(), name);
     kbFds.push_back(fd);
+    if (strstr(name, "tca8418")) builtinFds.push_back(fd);
   }
 }
 
@@ -272,6 +274,21 @@ static int keyChar(int code, bool up) {
   return 0;
 }
 
+// Clavier de la carte : le noyau applique lui-meme la couche Sym (symboles en bleu) et envoie
+// un code deja traduit, hors de la numerotation habituelle (Sym+T = 72, "8" du pave numerique).
+// Table de zeroterm (github.com/xnohat/zeroterm, src/input.c)
+static int symChar(int code) {
+  static const struct { int code; char ch; } SYM[] = {
+      {26, '!'}, {27, '@'}, {39, '#'}, {40, '$'}, {41, '%'}, {43, '^'}, {51, '&'}, {52, '*'},
+      {53, '('}, {94, ')'}, {55, '~'}, {69, '`'}, {70, '_'}, {71, '-'}, {72, '+'}, {73, '='},
+      {74, '['}, {75, ']'}, {76, '{'}, {77, '}'}, {79, ';'}, {80, ':'}, {81, '\''}, {82, '"'},
+      {83, '<'}, {85, '>'}, {86, '\\'}, {89, '|'}, {90, ','}, {91, '.'}, {92, '/'}, {93, '?'},
+  };
+  for (auto& t : SYM)
+    if (t.code == code) return t.ch;
+  return 0;
+}
+
 static int translate(int code) {
   switch (code) {
     case KEY_ENTER: case KEY_KPENTER: return K_ENTER;
@@ -289,6 +306,7 @@ static int translate(int code) {
 }
 
 static int readEvdev(int fd) {
+  bool builtin = std::find(builtinFds.begin(), builtinFds.end(), fd) != builtinFds.end();
   input_event ev;
   while (read(fd, &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
     if (ev.type != EV_KEY) continue;
@@ -297,7 +315,9 @@ static int readEvdev(int fd) {
     if (c == KEY_LEFTCTRL || c == KEY_RIGHTCTRL) { ctrl = ev.value != 0; continue; }
     if (c == KEY_CAPSLOCK) { if (ev.value == 1) caps = !caps; continue; }
     if (ev.value == 0) continue;  // relachement ; 1 = appui, 2 = repetition
-    int k = translate(c);
+    if (builtin && (c == KEY_CD || c == KEY_DVD)) continue;  // touches Sym et Fn
+    int k = builtin && !ctrl ? symChar(c) : 0;
+    if (!k) k = translate(c);
     if (k) return k;
   }
   return 0;

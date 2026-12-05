@@ -83,15 +83,16 @@ Dossier en accès `0700`, fichiers en `0600`. Variable `CYDV_DIR` pour un autre 
 
 | Touche | Action |
 |---|---|
-| **Fn + ; . , /** (flèches) | Se déplacer. Sans Fn, `;` `.` `,` `/` servent aussi de flèches hors saisie de texte |
+| **Fn + F / Z / X / C** | Flèches haut / gauche / bas / droite |
 | **Entrée** | Ouvrir, valider |
-| **esc** (touche `` ` ``) | Retour, annuler. Dans un champ de texte : **Fn + esc** (le `` ` `` seul s'écrit) |
+| **Esc** | Retour, annuler |
 | **1 à 9** | Choix direct dans un menu |
 | **Tab** | Voir ou masquer le mot de passe pendant la saisie ; changer de mode dans le générateur |
+| **Sym + touche** | Symbole imprimé en bleu sur la touche (Sym + T = `+`, Sym + A = `;`...) |
 
 Dans le coffre, taper des lettres filtre la liste (nom ou identifiant). Sur une entrée : **V** voir, **2** code 2FA, **U** saisie USB, **C** changer le mot de passe, **S** supprimer.
 
-Le clavier est **QWERTY** (touches imprimées sur la carte). Toutes les frappes sont réservées à l'application pendant qu'elle tourne : rien ne s'affiche sur la console cachée derrière.
+Le clavier est **QWERTY** (touches imprimées sur la carte). Les symboles de la couche Sym suivent la table du projet [zeroterm](https://github.com/xnohat/zeroterm) : signalez un symbole faux. Toutes les frappes sont réservées à l'application pendant qu'elle tourne : rien ne s'affiche sur la console cachée derrière.
 
 ## Première utilisation
 
