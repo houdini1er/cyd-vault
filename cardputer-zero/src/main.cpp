@@ -444,16 +444,22 @@ static bool confirmBox(const char* head, const char* msg) {
 
 // 1 = choix a, 2 = choix b, 0 = annulation
 static int choiceBox(const char* head, const char* msg, const char* a, const char* b) {
-  title(head);
-  box("CHOIX", msg, C_CYAN);
-  char h[80];
-  snprintf(h, sizeof(h), "[1] %s   [2] %s   [ESC] annuler", a, b);
-  footer(h);
+  int sel = 0;  // 0 = a, 1 = b
   for (;;) {
+    title(head);
+    box("CHOIX", msg, C_CYAN);
+    for (int i = 0; i < 2; i++) {  // deux boutons sous le message
+      const char* l = i ? b : a;
+      int x = i ? W / 2 + 4 : 8, w = W / 2 - 12;
+      bool on = sel == i;
+      if (on) frame(x, 134, w, 18, C_GREEN, C_GREEN_DIM);
+      text(l, x + w / 2, 143, F_S, textdatum_t::middle_center, on ? C_GREEN : C_MUTED, on ? C_GREEN_DIM : C_BG);
+    }
+    footer("[Fn+Z/C] choisir  [ENT] valider  [ESC] annuler");
     int k = nav(getKey());
-    if (k == '1') return 1;
-    if (k == '2') return 2;
     if (k < 0 || k == K_ESC) return 0;
+    if (k == K_LEFT || k == K_RIGHT || k == K_UP || k == K_DOWN || k == K_TAB) sel ^= 1;
+    if (k == K_ENTER) return sel + 1;
   }
 }
 
@@ -476,6 +482,7 @@ static void menuRow(int y, int rh, const char* label, const char* tag, uint32_t 
 }
 
 static int menu(const char* head, const MenuItem* it, int n, int& sel, const char* hint) {
+  // Fleches haut/bas (Fn + F / X), Entree ou fleche droite pour ouvrir, Esc pour revenir
   constexpr int RH = 22, Y0 = HDR + 3, ROWS = 6;
   int top = 0;
   for (;;) {
@@ -497,7 +504,6 @@ static int menu(const char* head, const MenuItem* it, int n, int& sel, const cha
     if (k == K_UP) sel = (sel + n - 1) % n;
     if (k == K_DOWN) sel = (sel + 1) % n;
     if (k == K_ENTER || k == K_RIGHT) return sel;
-    if (k >= '1' && k <= '9' && k - '1' < n) return sel = k - '1';
   }
 }
 
@@ -1491,7 +1497,7 @@ static void homeScreen() {
   MenuItem it[6] = {{"GENERER", "mdp ou phrase", C_GREEN}, {"COFFRE", count, C_GREEN},
                     {"CODES 2FA", codes, C_GREEN},        {"AJOUTER", "saisie", C_GREEN},
                     {"REGLAGES", "USB, heure", C_CYAN},   {"VERROUILLER", "efface", C_RED}};
-  int r = menu("CYD//VAULT", it, 6, sel, "[1-6] ou [ENT]   verrouillage auto 2:00");
+  int r = menu("CYD//VAULT", it, 6, sel, "[Fn+F/X] choisir  [ENT] ouvrir");
   if (r == -1) return;
   if (r == 0) generatorScreen();
   if (r == 1) listScreen();
@@ -1502,31 +1508,37 @@ static void homeScreen() {
 }
 
 static void lockedScreen() {
+  static int sel = 0;
   bool exists = fileExists(VAULT_PATH.c_str());
-  title("CYD//VAULT");
-  padlock(54, 52, C_GREEN);
-  text("[ ACCES RESTREINT ]", 112, 32, F_S, textdatum_t::middle_left, C_CYAN);
-  int rs = plat::radioState();
-  text(rs == 0 ? "HORS LIGNE" : rs > 0 ? "WI-FI / BT ACTIFS" : "RADIOS : ?", 112, 48, F_S,
-       textdatum_t::middle_left, rs == 0 ? C_GREEN : rs > 0 ? C_RED : C_AMBER);
-  int y = 74;
-  auto line = [&](const char* k, const char* l, uint32_t c) {
-    text(k, 112, y, F_S, textdatum_t::middle_left, C_CYAN);
-    text(l, 150, y, F_M, textdatum_t::middle_left, c);
-    y += 20;
-  };
-  line("ENT", exists ? "DEVERROUILLER" : "CREER", C_GREEN);
-  line("R", "RESTAURER", C_TEXT);
-  line("I", "IMPORTER CYD", C_TEXT);
-  line("X", "QUITTER", C_MUTED);
-  footer("[AES-256-GCM] + [ARGON2ID]");
-  int k = nav(getKey());
-  if (k < 0) return;
-  k = tolower(k);
-  if (k == K_ENTER) exists ? unlockVault() : createVault();
-  else if (k == 'r') restoreMedia();
-  else if (k == 'i') importV1();
-  else if (k == 'x' && confirmBox("Quitter", "Fermer CYD Vault ?")) quit();
+  const char* L[4] = {exists ? "DEVERROUILLER" : "CREER UN COFFRE", "RESTAURER", "IMPORTER CYD", "QUITTER"};
+  for (;;) {
+    title("CYD//VAULT");
+    padlock(54, 52, C_GREEN);
+    text("[ ACCES RESTREINT ]", 112, 32, F_S, textdatum_t::middle_left, C_CYAN);
+    int rs = plat::radioState();
+    text(rs == 0 ? "HORS LIGNE" : rs > 0 ? "WI-FI / BT ACTIFS" : "RADIOS : ?", 112, 48, F_S,
+         textdatum_t::middle_left, rs == 0 ? C_GREEN : rs > 0 ? C_RED : C_AMBER);
+    for (int i = 0; i < 4; i++) {
+      int y = 62 + i * 21;
+      bool on = i == sel;
+      uint32_t c = i == 0 ? C_GREEN : i == 3 ? C_MUTED : C_TEXT;
+      if (on) frame(108, y, W - 112, 20, C_GREEN, C_GREEN_DIM);
+      text(on ? ">" : " ", 114, y + 10, F_M, textdatum_t::middle_left, C_GREEN, on ? C_GREEN_DIM : C_BG);
+      text(L[i], 130, y + 10, fit(L[i], W - 140, F_M), textdatum_t::middle_left, on ? C_GREEN : c,
+           on ? C_GREEN_DIM : C_BG);
+    }
+    footer("[Fn+F/X] choisir  [ENT] valider");
+    int k = nav(getKey());
+    if (k < 0) return;
+    if (k == K_UP) sel = (sel + 3) % 4;
+    if (k == K_DOWN) sel = (sel + 1) % 4;
+    if (k != K_ENTER && k != K_RIGHT) continue;
+    if (sel == 0) exists ? unlockVault() : createVault();
+    else if (sel == 1) restoreMedia();
+    else if (sel == 2) importV1();
+    else if (confirmBox("Quitter", "Fermer CYD Vault ?")) quit();
+    return;
+  }
 }
 
 // ---------------------------------------------------------------- Demarrage

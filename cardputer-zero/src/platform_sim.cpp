@@ -28,8 +28,18 @@ static void line(const char* s) {
   type(s);
   key(K_ENTER);
 }
+// Menu principal : la selection reste en memoire, on y va par fleches
+static int homeSel = 0;
+static void home(int target, const char* shot = "") {
+  while (homeSel < target) { key(K_DOWN); homeSel++; }
+  while (homeSel > target) { key(K_UP); homeSel--; }
+  key(K_ENTER, shot);
+}
+static void down(int n) {
+  for (int i = 0; i < n; i++) key(K_DOWN);
+}
 static void addManual(const char* name, const char* user, const char* pwd) {
-  key('4');  // AJOUTER
+  home(3);  // AJOUTER
   line(name);
   line(user);
   line(pwd);
@@ -44,13 +54,13 @@ static void scenario() {
   type(master);
   key(K_ENTER, "04-mdp-maitre");
   line(master);
-  key('1', "05-menu");                 // GENERER
+  home(0, "05-menu");                 // GENERER
   key(K_TAB, "06-generateur");
   key(K_ENTER, "07-phrase");           // GARDER
   line("nas-maison");
   line("");
   key(K_ENTER);                        // message OK
-  key('4');
+  home(3);
   line("banque-pos");
   type("jean.dupont@mail.fr");
   key(K_ENTER, "08-saisie");
@@ -65,7 +75,7 @@ static void scenario() {
   addManual("orange", "jean.dupont@mail.fr", "Or4nge!x");
   addManual("wifi-maison", "", "longue-phrase-wifi");
   addManual("doctolib", "jean.dupont@mail.fr", "rdv-m3decin");
-  key('2', "09-menu-rempli");          // COFFRE
+  home(1, "09-menu-rempli");          // COFFRE
   key(K_ENTER, "10-coffre");           // amazon
   key('v', "11-entree");
   key('2', "12-entree-visible");       // 2FA
@@ -88,16 +98,18 @@ static void scenario() {
   key(K_ESC);
   key(K_ESC);
   key(K_ESC);
-  key('3');
+  home(2);
   key(K_ESC, "16-codes-2fa");
-  key('5');
-  key('5', "17-reglages");             // DATE ET HEURE
+  home(4);
+  down(4);
+  key(K_ENTER, "17-reglages");          // DATE ET HEURE
   key(K_ESC, "18-date-heure");
-  key('1');                            // SAUVEGARDER
+  for (int i = 0; i < 4; i++) key(K_UP);
+  key(K_ENTER);                        // SAUVEGARDER
   key(K_ENTER, "19-support");
   key(K_ENTER, "20-sauvegarde");
   key(K_ESC);
-  key('6');                            // VERROUILLER
+  home(5);                             // VERROUILLER
   key(K_ENTER, "21-verrouille");
   line("cheval");
   key(K_ENTER, "22-refuse");

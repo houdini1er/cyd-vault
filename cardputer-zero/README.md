@@ -78,10 +78,10 @@ Dossier en accès `0700`, fichiers en `0600`. Variable `CYDV_DIR` pour un autre 
 
 | Touche | Action |
 |---|---|
-| **Fn + F / Z / X / C** | Flèches haut / gauche / bas / droite |
+| **Fn + F / X** | Monter / descendre dans les menus (écran verrouillé compris) |
+| **Fn + Z / C** | Gauche / droite (champs, boutons de choix, longueur du générateur) |
 | **Entrée** | Ouvrir, valider |
 | **Esc** | Retour, annuler |
-| **1 à 9** | Choix direct dans un menu |
 | **Tab** | Voir ou masquer le mot de passe pendant la saisie ; changer de mode dans le générateur |
 | **Sym + touche** | Symbole imprimé en bleu sur la touche (Sym + T = `+`, Sym + A = `;`...) |
 
